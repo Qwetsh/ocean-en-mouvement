@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131747';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131749';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -365,7 +365,11 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     }
     // étiquette du gobelet, à côté de lui (à droite, ou à gauche s'il est trop à droite)
     ctx.fillStyle = '#1b2a35'; ctx.font = '600 17px Segoe UI, sans-serif';
-    const aDroite = cx + 60 + 190 < LW;
+    // côté libre : pas sur l'étiquette du thermomètre (de tx - 60 à tx + 175), pas hors de l'écran
+    const tx = px(thermo.x), gene = (a, b) => b > tx - 60 && a < tx + 175;
+    const droiteOk = cx + 60 + 190 < LW && !gene(cx + 60, cx + 250);
+    const gaucheOk = cx - 250 > 0 && !gene(cx - 250, cx - 60);
+    const aDroite = droiteOk || !gaucheOk && cx + 60 + 190 < LW;
     ctx.textAlign = aDroite ? 'left' : 'right';
     const ex = aDroite ? cx + 60 : cx - 60;
     ctx.fillText('Gobelet : 400 mL', ex, 62);
