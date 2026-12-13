@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131800';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131806';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -465,7 +465,7 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     // à éviter : le gobelet et son étiquette, l'échelle « 5 cm », la légende des températures
     const cm5 = 5 / 30 * (BX1 - BX0);
     const G = [...(mode === 'verser' ? obstaclesGob : []), { x0: BX1 - cm5 - 18, x1: BX1 + 4, y0: 4, y1: 38 }];
-    if (vue === 'temperature') G.push({ x0: 540, x1: 800, y0: 4, y1: 40 });
+    if (vue === 'temperature') G.push({ x0: 495, x1: 765, y0: 4, y1: 40 });
     const touche1 = (r, o) => r.x0 < o.x1 + 6 && r.x1 > o.x0 - 6 && r.y0 < o.y1 + 4 && r.y1 > o.y0 - 4;
     const touche = (r, os) => os.some(o => touche1(r, o));
     const dansCadre = (x, w) => Math.max(4, Math.min(LW - 4 - w, x));
@@ -497,7 +497,7 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     ctx.beginPath(); ctx.moveTo(BX1 - cm5, 12); ctx.lineTo(BX1, 12); ctx.moveTo(BX1 - cm5, 6); ctx.lineTo(BX1 - cm5, 18); ctx.moveTo(BX1, 6); ctx.lineTo(BX1, 18); ctx.stroke();
     ctx.textAlign = 'center'; ctx.fillText('5 cm', BX1 - cm5 / 2, 34);
     if (vue === 'temperature') {
-      const x0 = 560, w = 220;
+      const x0 = 520, w = 220;   // « 60 °C » finit vers 757, l'échelle commence vers 787 : écart net
       for (let i = 0; i < w; i++) { const c = couleurT(i / w * 60); ctx.fillStyle = `rgb(${c})`; ctx.fillRect(x0 + i, 6, 1.5, 14); }
       ctx.strokeStyle = '#3a4650'; ctx.lineWidth = 1; ctx.strokeRect(x0, 6, w, 14);
       ctx.fillStyle = '#1b2a35';
