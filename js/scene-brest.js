@@ -1,6 +1,6 @@
 // Étape 4 des Courants : l'hiver à Brest et à Québec.
-import { canvasScene, caseACocher, nombreFR } from './ui.js?v=202612131644';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612131644';
+import { canvasScene, caseACocher, nombreFR } from './ui.js?v=202612131645';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612131645';
 
 const REG = { lon0: -95, lon1: 15, lat0: 22, lat1: 68 };
 const GULF = [[-80.5, 25], [-79.6, 30], [-76, 34.5], [-71, 37.8], [-62, 40], [-50, 42], [-40, 45], [-30, 48.5], [-20, 51.5], [-12, 54.5]];
@@ -80,9 +80,11 @@ export function sceneBrest({ zone, outils, extra, T, D, el }) {
 
   function dessiner(t) {
     sc.debut();
-    dessinerSST(ctx, P, D.sst[1]);
-    dessinerTerres(ctx, P, D.terres);
-    dessinerQuadrillage(ctx, P, 5);
+    sc.fond('brest', (c) => {
+      dessinerSST(c, P, D.sst[1]);
+      dessinerTerres(c, P, D.terres);
+      dessinerQuadrillage(c, P, 5);
+    });
     if (montrerVents) {
       ctx.save(); ctx.strokeStyle = 'rgba(40,50,70,.7)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
       const dec = (t / 30) % 150;

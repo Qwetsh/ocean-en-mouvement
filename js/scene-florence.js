@@ -1,6 +1,6 @@
 // Étape 3 des Cyclones : le vrai trajet de l'ouragan Florence (HURDAT2, NHC).
-import { canvasScene, bascule } from './ui.js?v=202612131644';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerJauge, categorie, spirale } from './carte.js?v=202612131644';
+import { canvasScene, bascule } from './ui.js?v=202612131645';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerJauge, categorie, spirale } from './carte.js?v=202612131645';
 
 const REG = { lon0: -88, lon1: -12, lat0: 8, lat1: 46 };
 
@@ -91,9 +91,11 @@ export function sceneFlorence({ zone, outils, extra, T, D, el }) {
       reglette.value = Math.round(pos);
     }
     sc.debut();
-    dessinerSST(ctx, P, D.sst[9]);
-    dessinerTerres(ctx, P, D.terres);
-    dessinerQuadrillage(ctx, P, 10);
+    sc.fond('florence', (c) => {
+      dessinerSST(c, P, D.sst[9]);
+      dessinerTerres(c, P, D.terres);
+      dessinerQuadrillage(c, P, 10);
+    });
     // trajet complet (pointillés) puis trajet parcouru (couleur de la catégorie)
     ctx.save(); ctx.lineCap = 'round';
     ctx.strokeStyle = 'rgba(30,30,30,.45)'; ctx.lineWidth = 2; ctx.setLineDash([3, 5]);

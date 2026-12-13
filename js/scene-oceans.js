@@ -1,6 +1,6 @@
 // Étape 1 des Cyclones : la carte du monde des températures de l'eau.
-import { canvasScene, bascule, caseACocher, nombreFR } from './ui.js?v=202612131644';
-import { projection, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerSeuil, sstMer, creerTestTerre } from './carte.js?v=202612131644';
+import { canvasScene, bascule, caseACocher, nombreFR } from './ui.js?v=202612131645';
+import { projection, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerSeuil, sstMer, creerTestTerre } from './carte.js?v=202612131645';
 
 const REG = { lon0: -180, lon1: 180, lat0: -62, lat1: 66 };
 
@@ -20,10 +20,12 @@ export function sceneOceans({ zone, outils, T, D, el }) {
 
   function dessiner() {
     sc.debut();
-    dessinerSST(ctx, P, D.sst[mois]);
-    dessinerTerres(ctx, P, D.terres);
-    dessinerQuadrillage(ctx, P, 20, { equateur: true });
-    if (seuil) dessinerSeuil(ctx, P, D.sst[mois], 26);
+    sc.fond(mois + ':' + seuil, (c) => {
+      dessinerSST(c, P, D.sst[mois]);
+      dessinerTerres(c, P, D.terres);
+      dessinerQuadrillage(c, P, 20, { equateur: true });
+      if (seuil) dessinerSeuil(c, P, D.sst[mois], 26);
+    });
     // tropiques
     ctx.save(); ctx.strokeStyle = 'rgba(30,40,50,.55)'; ctx.setLineDash([4, 6]); ctx.lineWidth = 1.5;
     for (const la of [23.44, -23.44]) { ctx.beginPath(); ctx.moveTo(P.x, P.py(la)); ctx.lineTo(P.x + P.w, P.py(la)); ctx.stroke(); }

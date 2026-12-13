@@ -7,6 +7,8 @@ export function canvasScene(zone, LW, LH, dessiner) {
   zone.append(cv);
   const ctx = cv.getContext('2d');
   let s = 1, ox = 0, oy = 0, dpr = 1;
+  const fondCv = document.createElement('canvas');
+  let fondCle = null;
   function taille() {
     const r = zone.getBoundingClientRect();
     dpr = window.devicePixelRatio || 1;
@@ -26,6 +28,19 @@ export function canvasScene(zone, LW, LH, dessiner) {
     versScene(clientX, clientY) { const r = cv.getBoundingClientRect(); return [(clientX - r.left - ox) / s, (clientY - r.top - oy) / s]; },
     versEcran(x, y) { return [ox + x * s, oy + y * s]; },
     echelle() { return s; },
+    // fond fixe dessiné une seule fois (redessiné si la clé ou la taille change)
+    fond(cle, dessin) {
+      const k = cle + ':' + cv.width + 'x' + cv.height;
+      if (k !== fondCle) {
+        fondCv.width = cv.width; fondCv.height = cv.height;
+        const c = fondCv.getContext('2d');
+        c.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
+        dessin(c);
+        fondCle = k;
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(fondCv, 0, 0);
+      ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
+    },
     arreter() { ro.disconnect(); },
   };
 }

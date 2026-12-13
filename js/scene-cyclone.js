@@ -10,8 +10,8 @@
 // - trajet simplifié : vers l'ouest sous les tropiques, puis vers le nord-est.
 // Bonus réchauffement : la mer est réchauffée partout de « delta » et le seuil monte d'autant ;
 // seule la force maximale augmente (pas le nombre de naissances).
-import { canvasScene, curseur, bascule, nombreFR } from './ui.js?v=202612131644';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstMer, creerTestTerre, categorie, spirale } from './carte.js?v=202612131644';
+import { canvasScene, curseur, bascule, nombreFR } from './ui.js?v=202612131645';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstMer, creerTestTerre, categorie, spirale } from './carte.js?v=202612131645';
 
 const REG = { lon0: -100, lon1: 20, lat0: -12, lat1: 60 };
 
@@ -163,9 +163,11 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
       while (reste >= 1 && cyc && !cyc.fini) { heure(cyc); reste -= 1; }
     } else reste = 0;
     sc.debut();
-    dessinerSST(ctx, P, grille, delta);
-    dessinerTerres(ctx, P, D.terres);
-    dessinerQuadrillage(ctx, P, 10, { equateur: true });
+    sc.fond('d' + delta, (c) => {
+      dessinerSST(c, P, grille, delta);
+      dessinerTerres(c, P, D.terres);
+      dessinerQuadrillage(c, P, 10, { equateur: true });
+    });
     // lieux à essayer
     for (const l of D.valeurs.lieuxCyclones) {
       const x = P.px(l.lon), y = P.py(l.lat);
