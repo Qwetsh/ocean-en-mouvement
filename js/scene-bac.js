@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131756';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131758';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -48,7 +48,7 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
   let glisse = false, departVerse = null, versementEnCours = false;
   // plusieurs gobelets : endroit choisi (m, null = à gauche), nombre versé, réglages du gobelet en cours
   let xVerse = null, nbGob = 0, gobEnCours = null, placer = false;
-  let etiquetteGob = null;   // place de l'étiquette du gobelet (pour que le thermomètre s'en écarte)
+  let obstaclesGob = [];     // étiquette et corps du gobelet (pour que les étiquettes du thermomètre s'en écartent)
   let traces = null;
   const fond = document.createElement('canvas');
   const fctx = fond.getContext('2d');
@@ -374,7 +374,9 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     let ex = cx + 60;                                        // cx : gobelet droit ou penché
     if (ex + lw > LW - 6) ex = cx - 60 - lw;
     if (ex < 6) ex = 6;
-    etiquetteGob = { x0: ex, x1: ex + lw, y0: 44, y1: 110 };
+    // ce que les étiquettes du thermomètre doivent éviter : l'étiquette et le gobelet lui-même (droit ou penché)
+    const dx = enCours ? 55 : 36, dy = enCours ? 48 : 46;
+    obstaclesGob = [{ x0: ex, x1: ex + lw, y0: 44, y1: 110 }, { x0: cx - dx, x1: cx + dx, y0: cy - dy, y1: cy + dy }];
     ctx.textAlign = 'left';
     ctx.fillStyle = '#1b2a35'; ctx.font = '600 17px Segoe UI, sans-serif';
     ctx.fillText(l1, ex, 62);
@@ -451,13 +453,15 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     const t = thermo.z <= 0.12 ? temperatureEn(thermo.x, thermo.z) : null;
     const txt = t == null ? '--' : nombreFR(t) + ' °C';
     // les étiquettes du thermomètre prennent la première place libre : pas sur l'étiquette du gobelet
-    const G = mode === 'verser' ? etiquetteGob : null;
-    const touche = (r, o) => !!o && r.x0 < o.x1 + 6 && r.x1 > o.x0 - 6 && r.y0 < o.y1 + 4 && r.y1 > o.y0 - 4;
+    const G = mode === 'verser' ? obstaclesGob : [];
+    const touche1 = (r, o) => r.x0 < o.x1 + 6 && r.x1 > o.x0 - 6 && r.y0 < o.y1 + 4 && r.y1 > o.y0 - 4;
+    const touche = (r, os) => os.some(o => touche1(r, o));
     const dansCadre = (x, w) => Math.max(4, Math.min(LW - 4 - w, x));
     ctx.font = '700 20px Segoe UI, sans-serif';
     const lw = ctx.measureText(txt).width + 18;
     const yHaut = Math.max(4, bz - haut - 34), yCote = Math.max(4, bz - haut + 6);
-    const placesR = [[bx - lw / 2, yHaut], [bx + 12, yHaut], [bx - 12 - lw, yHaut], [bx + 12, yCote], [bx - 12 - lw, yCote]]
+    const autour = (w, y) => G.flatMap(o => [[o.x0 - 10 - w, y], [o.x1 + 10, y]]);   // de part et d'autre du gobelet
+    const placesR = [[bx - lw / 2, yHaut], [bx + 12, yHaut], [bx - 12 - lw, yHaut], [bx + 12, yCote], [bx - 12 - lw, yCote], ...autour(lw, yHaut), ...autour(lw, yCote)]
       .map(([x, y]) => ({ x0: dansCadre(x, lw), x1: dansCadre(x, lw) + lw, y0: y, y1: y + 30 }));
     const R = placesR.find(r => !touche(r, G)) || placesR[0];
     ctx.fillStyle = '#0b3954'; ctx.beginPath(); ctx.roundRect(R.x0, R.y0, lw, 30, 6); ctx.fill();
@@ -466,9 +470,9 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     ctx.font = '13px Segoe UI, sans-serif';
     const mw = ctx.measureText(mention).width;
     const yM = Math.max(16, bz - haut + 14);
-    const placesM = [[bx + 12, yM], [bx - 12 - mw, yM], [bx + 12, R.y1 + 16], [bx - 12 - mw, R.y1 + 16], [bx + 12, yM + 40], [bx - 12 - mw, yM + 40]]
+    const placesM = [[bx + 12, yM], [bx - 12 - mw, yM], [bx + 12, R.y1 + 16], [bx - 12 - mw, R.y1 + 16], [bx + 12, yM + 40], [bx - 12 - mw, yM + 40], ...autour(mw, yM), ...autour(mw, R.y1 + 16)]
       .map(([x, y]) => ({ x0: dansCadre(x, mw), x1: dansCadre(x, mw) + mw, y0: y - 12, y1: y + 3 }));
-    const M = placesM.find(m => !touche(m, G) && !touche(m, R)) || placesM[0];
+    const M = placesM.find(m => !touche(m, G) && !touche1(m, R)) || placesM[0];
     ctx.fillStyle = '#5b6b78';
     ctx.fillText(mention, M.x0, M.y0 + 12);
   }
