@@ -53,6 +53,9 @@ Bonus {n} sur {total}
 [asavoir]
 À savoir
 
+[fin.mission]
+**Mission terminée.** Faites les bonus si vous avez le temps, puis préparez vos trois phrases pour la réunion : « Nous avons étudié… », « Nous avons trouvé que… », « À retenir : … ».
+
 [simplifie]
 Ce que la simulation simplifie
 

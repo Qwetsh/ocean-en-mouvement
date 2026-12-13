@@ -72,6 +72,9 @@ details.aide > div { background: #eaf3fa; border-radius: 8px; padding: 4px 10px;
 .etat-cyclone.non { border-left-color: #7a1f1f; background: #fbeeee; }
 .etat-cyclone.attente { border-left-color: #0b3954; background: #eaf3fa; font-weight: 600; }
 .journal .coord { color: #5b6b78; font-size: .85rem; }
+.fin-mission { background: #eef7f0; border: 2px solid var(--vert); border-radius: var(--rayon); padding: 6px 12px; margin: 0 0 12px; line-height: 1.4; color: #1d5a32; }
+.fin-mission p { margin: 6px 0; }
+.fin-mission[hidden] { display: none; }
 .asavoir { background: #eef7f0; border-left: 4px solid var(--vert); padding: 6px 10px; border-radius: 6px; margin: 8px 0 12px; line-height: 1.4; }
 details.simplifie { margin: 8px 0; color: var(--gris); font-size: .93rem; }
 details.simplifie summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
@@ -125,6 +128,9 @@ input[type=range] { width: 150px; height: 32px; accent-color: var(--bleu); }
   .contenu { flex-direction: column; }
   .panneau { width: auto; border-left: 0; border-top: 1px solid var(--bord); order: -1; }
   .zone-dessin { min-height: 56vh; }
+  /* les boutons pour avancer restent collés en bas de l'écran */
+  #app { padding-bottom: 70px; }
+  .nav-etapes { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #fff; box-shadow: 0 -2px 8px rgba(0,0,0,.12); }
 }
 
 .note-lent { background: #fff4e5; border-left: 4px solid #c55a11; padding: 8px 10px; border-radius: 6px; font-size: .92rem; color: #5a3a14; }
