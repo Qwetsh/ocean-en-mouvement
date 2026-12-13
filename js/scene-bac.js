@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131758';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131759';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -371,9 +371,12 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     let lw = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width);
     ctx.font = '14px Segoe UI, sans-serif';
     lw = Math.max(lw, ctx.measureText(l3).width);
-    let ex = cx + 60;                                        // cx : gobelet droit ou penché
-    if (ex + lw > LW - 6) ex = cx - 60 - lw;
-    if (ex < 6) ex = 6;
+    // à droite du gobelet (cx : droit ou penché), sinon à gauche ; et de préférence pas à travers le tube du thermomètre
+    const tbx = px(thermo.x), tbz = pz(thermo.z);
+    const tube = x => x < tbx + 10 && x + lw > tbx - 10 && tbz - 150 < 110 && tbz > 44;
+    const tient = x => x >= 6 && x + lw <= LW - 6;
+    const xd = cx + 60, xg = cx - 60 - lw;
+    const ex = [xd, xg].find(x => tient(x) && !tube(x)) ?? [xd, xg].find(tient) ?? Math.max(6, Math.min(LW - 6 - lw, xd));
     // ce que les étiquettes du thermomètre doivent éviter : l'étiquette et le gobelet lui-même (droit ou penché)
     const dx = enCours ? 55 : 36, dy = enCours ? 48 : 46;
     obstaclesGob = [{ x0: ex, x1: ex + lw, y0: 44, y1: 110 }, { x0: cx - dx, x1: cx + dx, y0: cy - dy, y1: cy + dy }];
@@ -453,7 +456,10 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     const t = thermo.z <= 0.12 ? temperatureEn(thermo.x, thermo.z) : null;
     const txt = t == null ? '--' : nombreFR(t) + ' °C';
     // les étiquettes du thermomètre prennent la première place libre : pas sur l'étiquette du gobelet
-    const G = mode === 'verser' ? obstaclesGob : [];
+    // à éviter : le gobelet et son étiquette, l'échelle « 5 cm », la légende des températures
+    const cm5 = 5 / 30 * (BX1 - BX0);
+    const G = [...(mode === 'verser' ? obstaclesGob : []), { x0: BX1 - cm5 - 18, x1: BX1 + 4, y0: 4, y1: 38 }];
+    if (vue === 'temperature') G.push({ x0: 540, x1: 800, y0: 4, y1: 40 });
     const touche1 = (r, o) => r.x0 < o.x1 + 6 && r.x1 > o.x0 - 6 && r.y0 < o.y1 + 4 && r.y1 > o.y0 - 4;
     const touche = (r, os) => os.some(o => touche1(r, o));
     const dansCadre = (x, w) => Math.max(4, Math.min(LW - 4 - w, x));
