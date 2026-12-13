@@ -141,11 +141,15 @@ function creerBac(opt) {
   }
   function diffuser(f, coef) {
     if (coef <= 0) return;
-    const ax = coef * dt / (dx * dx), az = coef * dt / (dz * dz);
-    t1.set(f);
-    for (let k = 1; k < nz - 1; k++) for (let i = 1; i < nx - 1; i++) {
-      const p = i + k * nx;
-      f[p] = t1[p] + ax * (t1[p + 1] - 2 * t1[p] + t1[p - 1]) + az * (t1[p + nx] - 2 * t1[p] + t1[p - nx]);
+    // sous-pas pour rester stable (méthode explicite)
+    const n = Math.max(1, Math.ceil(coef * dt / (Math.min(dx, dz) ** 2) / 0.2));
+    const ax = coef * dt / n / (dx * dx), az = coef * dt / n / (dz * dz);
+    for (let s = 0; s < n; s++) {
+      t1.set(f);
+      for (let k = 1; k < nz - 1; k++) for (let i = 1; i < nx - 1; i++) {
+        const p = i + k * nx;
+        f[p] = t1[p] + ax * (t1[p + 1] - 2 * t1[p] + t1[p - 1]) + az * (t1[p + nx] - 2 * t1[p] + t1[p - nx]);
+      }
     }
   }
   function neumann(f) {

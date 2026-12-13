@@ -54,7 +54,7 @@ onmessage = (e) => {
   const m = e.data;
   switch (m.type) {
     case 'init':
-      bac = creerBac({ nx: m.nx, nz: m.nz, dt: m.dt, grains: m.grains });
+      bac = creerBac({ nx: m.nx, nz: m.nz, dt: m.dt, grains: m.grains, nu: m.nu });
       bac.remplir(m.T0 != null ? m.T0 : 20);
       pause = true; reserve = 0; dernier = performance.now();
       if (!minuteur) minuteur = setInterval(boucle, 33);

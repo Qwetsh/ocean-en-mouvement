@@ -11,7 +11,7 @@ const GRILLES = {
   fine: { nx: 200, nz: 80, dt: 0.025 },
   moyenne: { nx: 150, nz: 60, dt: 0.03 },
   grosse: { nx: 100, nz: 40, dt: 0.04 },
-  vent: { nx: 120, nz: 48, dt: 0.05 },
+  vent: { nx: 120, nz: 48, dt: 0.05, nu: 1e-4, grains: 220 },
 };
 
 // Palette « caméra thermique » du bac (°C)
@@ -123,7 +123,7 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
       if (m.type === 'pret') { info = m; traces = null; recommencer(); }
       else if (m.type === 'image') { image = m; }
     };
-    worker.postMessage({ type: 'init', nx: g.nx, nz: g.nz, dt: g.dt, T0: 20, grains: 400 });
+    worker.postMessage({ type: 'init', nx: g.nx, nz: g.nz, dt: g.dt, nu: g.nu, T0: 20, grains: g.grains || 400 });
   }
   function recommencer() {
     fige = false; btnFiger.textContent = T('bouton.figer'); btnFiger.classList.remove('actif'); bandeau.style.display = 'none';
@@ -266,34 +266,36 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     const enCours = versementEnCours && image && !image.versementFini;
     if (image && image.versementFini && versementEnCours && image.verse >= 0.99) versementEnCours = false;
     const fini = !enCours && verse > 0.98;
-    const ang = enCours ? -1.05 : 0;
-    ctx.save();
-    ctx.translate(enCours ? 175 : 140, enCours ? 70 : 90);
-    ctx.rotate(ang);
-    // gobelet
+    // gobelet : droit au repos, penché pendant qu'on verse
+    const ang = enCours ? -1.9 : 0;
+    const cx = enCours ? 190 : 150, cy = enCours ? 96 : 92;
     const w = 70, h = 90;
-    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.strokeStyle = '#4a5a66'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(-w / 2, -h / 2); ctx.lineTo(-w / 2 + 8, h / 2); ctx.lineTo(w / 2 - 8, h / 2); ctx.lineTo(w / 2, -h / 2); ctx.stroke();
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
     const reste = fini ? 0 : 1 - verse;
     if (reste > 0.01) {
       const c = COULEURS[couleur];
       ctx.fillStyle = `rgb(${c})`;
       const hy = h * 0.85 * reste;
-      ctx.beginPath(); ctx.moveTo(-w / 2 + 8 * (1 - (hy / h)), h / 2 - hy); ctx.lineTo(-w / 2 + 8, h / 2); ctx.lineTo(w / 2 - 8, h / 2); ctx.lineTo(w / 2 - 8 * (1 - hy / h), h / 2 - hy); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-w / 2 + 8 * (1 - hy / h), h / 2 - hy); ctx.lineTo(-w / 2 + 8, h / 2); ctx.lineTo(w / 2 - 8, h / 2); ctx.lineTo(w / 2 - 8 * (1 - hy / h), h / 2 - hy); ctx.closePath(); ctx.fill();
     }
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.strokeStyle = '#4a5a66'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(-w / 2, -h / 2); ctx.lineTo(-w / 2 + 8, h / 2); ctx.lineTo(w / 2 - 8, h / 2); ctx.lineTo(w / 2, -h / 2); ctx.stroke();
     ctx.restore();
+    // bec du gobelet (coin haut gauche, après rotation)
+    const bx = cx + (-w / 2) * Math.cos(ang) - (-h / 2) * Math.sin(ang);
+    const by = cy + (-w / 2) * Math.sin(ang) + (-h / 2) * Math.cos(ang);
+    if (enCours) {
+      const c = COULEURS[couleur];
+      ctx.strokeStyle = `rgba(${c},.9)`; ctx.lineWidth = vite ? 14 : 5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(bx, by);
+      ctx.quadraticCurveTo(bx - 14, by + 10, bx - 16 + Math.sin(t / 80) * 1.5, BY0 + 2); ctx.stroke();
+    }
     // étiquette du gobelet
     ctx.fillStyle = '#1b2a35'; ctx.font = '600 17px Segoe UI, sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText('Gobelet : 400 mL', 215, 40);
-    ctx.fillText(Tgob + ' °C' + (sale ? ', salée' : ''), 215, 62);
-    if (enCours) {
-      // filet d'eau qui tombe
-      const c = COULEURS[couleur];
-      ctx.strokeStyle = `rgba(${c},.85)`; ctx.lineWidth = vite ? 14 : 5;
-      ctx.beginPath(); ctx.moveTo(140, 100);
-      const yb = vite ? BY0 + 4 : BY0 + 2;
-      ctx.quadraticCurveTo(122, 130, 118 + Math.sin(t / 80) * 2, yb); ctx.stroke();
-    }
+    ctx.fillText('Gobelet : 400 mL', 250, 62);
+    ctx.fillText(Tgob + ' °C' + (sale ? ', eau salée' : ''), 250, 84);
   }
 
   function dessinerVent(t) {

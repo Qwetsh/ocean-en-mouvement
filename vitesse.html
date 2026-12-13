@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test de vitesse - Océan en mouvement</title>
+<link rel="icon" href="images/icone.svg" type="image/svg+xml">
+<style>
+  body { font-family: "Segoe UI", system-ui, sans-serif; max-width: 760px; margin: 30px auto; padding: 0 20px; color: #1b2a35; line-height: 1.5; }
+  h1 { color: #0b3954; }
+  button { font: inherit; font-size: 1.1rem; padding: 12px 22px; border-radius: 8px; border: 0; background: #0b6aa2; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  table { border-collapse: collapse; margin: 16px 0; width: 100%; }
+  td, th { border: 1px solid #d3dde5; padding: 8px 10px; text-align: left; }
+  .ok { color: #2a8a4a; font-weight: 700; } .moyen { color: #b86b00; font-weight: 700; } .lent { color: #c00000; font-weight: 700; }
+  #verdict { font-size: 1.15rem; padding: 12px 16px; background: #e6f2fa; border-radius: 8px; display: none; }
+  .petit { color: #5b6b78; font-size: .9rem; }
+</style>
+</head>
+<body>
+<h1>Test de vitesse du bac virtuel</h1>
+<p>À ouvrir sur un ordinateur de la salle informatique, avec le navigateur que les élèves utiliseront. Le test dure une vingtaine de secondes. Rien n'est envoyé : le résultat s'affiche seulement ici.</p>
+<button id="go">Lancer le test</button>
+<table id="tab" style="display:none">
+  <tr><th>Grille du calcul</th><th>Temps par pas</th><th>Part de l'ordinateur utilisée en temps réel</th><th>Résultat</th></tr>
+</table>
+<p id="verdict"></p>
+<p class="petit" id="machine"></p>
+<p><a href="./">Retour à l'application</a></p>
+<script>
+const GRILLES = [
+  ['fine', 'Fine (200 x 80), la plus belle', 200, 80, 0.025],
+  ['moyenne', 'Moyenne (150 x 60)', 150, 60, 0.03],
+  ['grosse', 'Grosse (100 x 40)', 100, 40, 0.04],
+];
+document.getElementById('machine').textContent = 'Navigateur : ' + navigator.userAgent + ' ; processeurs : ' + (navigator.hardwareConcurrency || '?');
+async function preparer() {
+  const [m, w] = await Promise.all([fetch('js/bac-moteur.js').then(r => r.text()), fetch('js/bac-worker.js').then(r => r.text())]);
+  return URL.createObjectURL(new Blob([m + '\n' + w.replace(/importScripts\([^)]*\);?/, '')], { type: 'text/javascript' }));
+}
+function mesurer(url, nx, nz, dt) {
+  return new Promise(res => {
+    const w = new Worker(url);
+    w.onmessage = (e) => {
+      if (e.data.type === 'pret') {
+        // eau chaude d'un côté, froide de l'autre, cloison retirée : le calcul travaille vraiment
+        w.postMessage({ type: 'cloison', TG: 40, TD: 10 });
+        w.postMessage({ type: 'retirer' }); w.postMessage({ type: 'pause', on: true });
+        w.postMessage({ type: 'mesure', n: 20 });       // mise en route
+        w.postMessage({ type: 'mesure', n: Math.round(4 / dt) });
+      } else if (e.data.type === 'mesure') {
+        if (!w.n) { w.n = 1; return; }
+        w.postMessage({ type: 'arret' }); w.terminate(); res(e.data.ms);
+      }
+    };
+    w.postMessage({ type: 'init', nx, nz, dt, T0: 20, grains: 400 });
+  });
+}
+document.getElementById('go').addEventListener('click', async (ev) => {
+  ev.target.disabled = true; ev.target.textContent = 'Test en cours…';
+  const tab = document.getElementById('tab'); tab.style.display = '';
+  while (tab.rows.length > 1) tab.deleteRow(1);
+  const url = await preparer();
+  let choix = null;
+  for (const [cle, nom, nx, nz, dt] of GRILLES) {
+    const ms = await mesurer(url, nx, nz, dt);
+    const part = ms / (dt * 1000);
+    const r = part <= 0.5 ? ['ok', 'temps réel sans souci'] : part <= 0.9 ? ['moyen', 'temps réel, ordinateur chargé'] : ['lent', 'plus lent que le temps réel'];
+    if (!choix && part <= 0.5) choix = [cle, nom];
+    const tr = tab.insertRow();
+    tr.innerHTML = `<td>${nom}</td><td>${ms.toFixed(1).replace('.', ',')} ms</td><td>${Math.round(part * 100)} %</td><td class="${r[0]}">${r[1]}</td>`;
+  }
+  const v = document.getElementById('verdict'); v.style.display = 'block';
+  v.textContent = choix
+    ? `Résultat : cet ordinateur fait tourner le bac en temps réel avec la grille « ${choix[1]} ». L'application choisit d'elle-même cette grille.`
+    : "Résultat : même la grille la plus grosse est plus lente que le temps réel. Le bac marchera, mais au ralenti (le chronomètre reste juste, car il compte le temps du calcul). Préférer la version papier.";
+  ev.target.disabled = false; ev.target.textContent = 'Relancer le test';
+});
+</script>
+</body>
+</html>

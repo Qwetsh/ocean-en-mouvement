@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sources - Océan en mouvement</title>
+<link rel="icon" href="images/icone.svg" type="image/svg+xml">
+<style>
+  body { font-family: "Segoe UI", system-ui, sans-serif; max-width: 860px; margin: 24px auto; padding: 0 20px; color: #1b2a35; line-height: 1.5; }
+  h1, h2 { color: #0b3954; } a { color: #0b6aa2; word-break: break-all; }
+  table { border-collapse: collapse; } td, th { border: 1px solid #d3dde5; padding: 6px 10px; }
+  code { background: #eef3f7; padding: 1px 4px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<p><a href="./">Retour à l'application</a></p>
+<div id="contenu">Chargement…</div>
+<script>
+// affiche SOURCES.md (titres, listes, tableaux, liens, gras, code)
+fetch('SOURCES.md').then(r => r.text()).then(md => {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>').replace(/(https?:\/\/[^\s)]+)/g, '<a href="$1">$1</a>');
+  const out = []; let liste = 0, para = [], table = null;
+  const finPara = () => { if (para.length) out.push('<p>' + inl(para.join(' ')) + '</p>'); para = []; };
+  const finListe = () => { while (liste > 0) { out.push('</ul>'); liste--; } };
+  const finTable = () => { if (table) { out.push('<table>' + table.join('') + '</table>'); table = null; } };
+  for (const l of md.replace(/\r/g, '').split('\n')) {
+    if (/^\|/.test(l)) { finPara(); finListe(); if (/^\|[-| ]+\|$/.test(l)) continue; table = table || []; table.push('<tr>' + l.slice(1, -1).split('|').map(c => '<td>' + inl(c.trim()) + '</td>').join('') + '</tr>'); continue; }
+    finTable();
+    const h = l.match(/^(#+) (.*)/);
+    if (h) { finPara(); finListe(); out.push(`<h${h[1].length}>${inl(h[2])}</h${h[1].length}>`); continue; }
+    const li = l.match(/^(\s*)- (.*)/);
+    if (li) { finPara(); const niv = li[1].length / 2 + 1; while (liste < niv) { out.push('<ul>'); liste++; } while (liste > niv) { out.push('</ul>'); liste--; } out.push('<li>' + inl(li[2])); continue; }
+    if (!l.trim()) { finPara(); finListe(); continue; }
+    if (liste && /^\s+/.test(l)) { out[out.length - 1] += ' ' + inl(l.trim()); continue; }
+    para.push(l.trim());
+  }
+  finPara(); finListe(); finTable();
+  document.getElementById('contenu').innerHTML = out.join('\n');
+});
+</script>
+</body>
+</html>
