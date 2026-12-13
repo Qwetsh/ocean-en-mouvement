@@ -34,7 +34,8 @@ function envoyer() {
 
 function boucle() {
   const maintenant = performance.now();
-  const ecoule = Math.min(0.25, (maintenant - dernier) / 1000);
+  const brut = (maintenant - dernier) / 1000;   // temps vraiment écoulé (pour la mesure)
+  const ecoule = Math.min(0.25, brut);
   dernier = maintenant;
   if (!pause && bac && !bac.etat.cloison) {
     reserve += ecoule * vitesse;
@@ -48,7 +49,7 @@ function boucle() {
       msParPas = msParPas ? 0.9 * msParPas + 0.1 * ms : ms;
       nbPas += n;
     }
-    tMesure += ecoule; simMesure += n * bac.dt;
+    tMesure += brut; simMesure += n * bac.dt;
     if (tMesure > 2) { ratio = simMesure / (tMesure * vitesse); ratioN++; tMesure = 0; simMesure = 0; }
   }
   envoyer();

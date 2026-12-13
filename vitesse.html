@@ -35,7 +35,7 @@ const GRILLES = [
 ];
 document.getElementById('machine').textContent = 'Navigateur : ' + navigator.userAgent + ' ; processeurs : ' + (navigator.hardwareConcurrency || '?');
 async function preparer() {
-  const [m, w] = await Promise.all([fetch('js/bac-moteur.js?v=202612131659').then(r => r.text()), fetch('js/bac-worker.js?v=202612131659').then(r => r.text())]);
+  const [m, w] = await Promise.all([fetch('js/bac-moteur.js?v=202612131701').then(r => r.text()), fetch('js/bac-worker.js?v=202612131701').then(r => r.text())]);
   return URL.createObjectURL(new Blob([m + '\n' + w.replace(/importScripts\([^)]*\);?/, '')], { type: 'text/javascript' }));
 }
 function mesurer(url, nx, nz, dt) {
