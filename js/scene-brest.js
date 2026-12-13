@@ -1,6 +1,6 @@
 // Étape 4 des Courants : l'hiver à Brest et à Québec.
-import { canvasScene, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612132328';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612132328';
+import { canvasScene, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612140003';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612140003';
 
 const REG = { lon0: -95, lon1: 15, lat0: 22, lat1: 68 };
 const GULF = [[-80.5, 25], [-79.6, 30], [-76, 34.5], [-71, 37.8], [-62, 40], [-50, 42], [-40, 45], [-30, 48.5], [-20, 51.5], [-12, 54.5]];
@@ -95,7 +95,8 @@ export function sceneBrest({ zone, outils, extra, T, D, el }) {
         if (x < 40 || x > LW - 70) continue;
         fleche(x, y, 56);
       }
-      const tx = P.px(-48), ty = P.py(63);
+      // étiquette à gauche, entre deux rangées de flèches (le haut est pris par la légende et les messages)
+      const tx = P.px(-90), ty = P.py(55.5);
       ctx.font = '600 15px Segoe UI, sans-serif';
       ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(tx - 6, ty - 16, 258, 22);
       ctx.fillStyle = '#1b2a35'; ctx.textAlign = 'left'; ctx.fillText("Vents d'ouest (les plus fréquents)", tx, ty);
@@ -144,17 +145,18 @@ export function sceneBrest({ zone, outils, extra, T, D, el }) {
       const lx = id === 'brest' ? x + 14 : x - 14;
       ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText(v.nom, lx, y - 12); ctx.fillStyle = '#0b3954'; ctx.fillText(v.nom, lx, y - 12);
     }
-    // légende en haut à droite, sous les fiches des villes
-    dessinerLegendeSST(ctx, LW - 296, 120, 270, "Température de l'eau en janvier");
+    // légende en haut à gauche : les fiches des villes ne la cachent pas
+    dessinerLegendeSST(ctx, 20, 30, 270, "Température de l'eau en janvier");
     for (const id of choisies) carteVille(id);
     if (air && t - air.t0 > 6000) {
       ctx.save(); ctx.font = '15px Segoe UI, sans-serif'; ctx.textAlign = 'left';
       let y = 8;
-      for (const [txt, c] of [[T('courants.4.air.brest'), '#0b6aa2'], [T('courants.4.air.quebec'), '#7a3d9a']]) {
-        const w = Math.min(LW - 20, ctx.measureText(txt).width + 24);
+      // en haut à droite : ni la légende (à gauche) ni les fiches des villes (plus bas) ne les cachent
+      for (const [txt, c] of [[T('courants.3.air.brest'), '#0b6aa2'], [T('courants.3.air.quebec'), '#7a3d9a']]) {
+        const w = Math.min(LW - 320, ctx.measureText(txt).width + 24), x0 = LW - 10 - w;
         ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.strokeStyle = c; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect((LW - w) / 2, y, w, 30, 8); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = c; ctx.fillText(txt, (LW - w) / 2 + 12, y + 20);
+        ctx.beginPath(); ctx.roundRect(x0, y, w, 30, 8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = c; ctx.fillText(txt, x0 + 12, y + 20);
         y += 36;
       }
       ctx.restore();

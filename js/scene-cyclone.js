@@ -10,8 +10,8 @@
 // - trajet simplifié : vers l'ouest sous les tropiques, puis vers le nord-est.
 // Bonus réchauffement : la mer est réchauffée partout de « delta » et le seuil monte d'autant ;
 // la force maximale augmente d'environ 2,5 % par degré (pas le nombre de naissances).
-import { canvasScene, curseur, bascule, nombreFR, plusOptions } from './ui.js?v=202612132328';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstMer, creerTestTerre, categorie, spirale } from './carte.js?v=202612132328';
+import { canvasScene, curseur, bascule, nombreFR, plusOptions } from './ui.js?v=202612140003';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstMer, creerTestTerre, categorie, spirale } from './carte.js?v=202612140003';
 
 const REG = { lon0: -100, lon1: 20, lat0: -25, lat1: 60 };
 
@@ -57,17 +57,17 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
   opt.boite.append(btnEffacer);
   outils.append(opt.bouton, opt.boite);
 
-  // ce que devient la perturbation, en gros dans le panneau (en plus de la bulle sur la carte)
-  const etat = el('div', { class: 'etat-cyclone attente' }, 'Clique sur la carte pour poser une perturbation.');
+  // ce que devient la perturbation, en gros dans le panneau (en plus de la bulle sur la carte).
+  // On dit ce que l'on voit, jamais pourquoi : les causes sont dans la correction.
+  const etat = el('div', { class: 'etat-cyclone attente' }, T('cyclones.etat.attente'));
   let etatTexte = '';
   function majEtat() {
-    const txt = cyc ? (cyc.nomLieu ? cyc.nomLieu + ' : ' : '') + cyc.message : 'Clique sur la carte pour poser une perturbation.';
-    const cls = 'etat-cyclone' + (!cyc ? ' attente' : cyc.raison || (cyc.fini && cyc.message.includes('disparu')) || /faiblit|faibli/.test(cyc.message) ? ' non' : '');
+    const txt = cyc ? (cyc.nomLieu ? cyc.nomLieu + ' : ' : '') + cyc.message : T('cyclones.etat.attente');
+    const cls = 'etat-cyclone' + (!cyc ? ' attente' : cyc.raison || cyc.etat === 'faiblit' || cyc.etat === 'fini' ? ' non' : '');
     if (txt === etatTexte && etat.className === cls) return;
     etatTexte = txt; etat.textContent = txt; etat.className = cls;
   }
-  extra.append(etat, el('h3', { style: 'margin:10px 0 4px;font-size:1rem;color:#0b3954' }, 'Tes essais'), journal);
-  if (rechauffement) extra.append(el('p', { style: 'font-size:.92rem;color:#3a4650' }, T('cyclones.4.seuil')));
+  extra.append(etat, el('h3', { style: 'margin:8px 0 2px;font-size:1rem;color:#0b3954' }, 'Tes essais'), journal);
 
   function poser(lon, lat, nomLieu) {
     if (cyc && !cyc.fini) finir(cyc, 'interrompu');
@@ -78,34 +78,28 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     else if (t < seuil()) raison = 'froid';
     cyc = {
       lon, lat, V: 45, heures: 0, heuresTerre: 0, surTerre: t == null, raison, depart: { lon, lat, t },
-      trace: [[lon, lat, 45]], Vmax: 45, fini: false, message: raison ? raisonTexte(raison) : texte('cyclones.nait'),
-      nomLieu: nomLieu || null,
+      trace: [[lon, lat, 45]], Vmax: 45, fini: false, nomLieu: nomLieu || null, tEau: t,
     };
+    changer(cyc, raison ? 'disparait' : 'grandit');
   }
-  function texte(cle) { return T(cle).replace(/\{seuil\}/g, nombreFR(seuil(), seuil() % 1 ? 1 : 0)); }
-  function raisonTexte(r) {
-    return r === 'terre' ? texte('cyclones.terre') : r === 'equateur' ? texte('cyclones.equateur') : texte('cyclones.froid');
-  }
+  function changer(c, e) { c.etat = e; c.message = T('cyclones.etat.' + e); }
 
   function finir(c, pourquoi) {
     c.fini = true;
-    if (!c.raison) {
-      c.message = pourquoi === 'sorti' ? 'Le cyclone sort de la carte.'
-        : pourquoi === 'interrompu' ? 'Essai interrompu.'
-          : c.heuresTerre > 0 ? 'Sur le continent, sans eau chaude, le cyclone a faibli puis a disparu.'
-            : 'Sur une eau plus froide, le cyclone a faibli puis a disparu.';
-    } else c.message = raisonTexte(c.raison);
+    if (c.raison) changer(c, 'disparait');
+    else if (pourquoi === 'sorti') changer(c, 'sorti');
+    else if (pourquoi === 'interrompu') { c.etat = 'interrompu'; c.message = 'Essai interrompu.'; }
+    else changer(c, 'fini');
     anciens.push(c);
     const d = c.depart;
+    // une ligne par essai : le lieu, l'eau (ou « sur terre »), la force maximale, ce que devient la perturbation
     const coord = Math.abs(d.lat).toFixed(0) + '° ' + (d.lat >= 0 ? 'N' : 'S') + ', ' + Math.abs(d.lon).toFixed(0) + '° ' + (d.lon >= 0 ? 'E' : 'O');
-    // dans un des lieux entourés : son nom, les coordonnées en petit
     const lieu = c.nomLieu ? c.nomLieu : coord;
-    const eau = d.t == null ? 'terre' : 'eau à ' + nombreFR(d.t) + ' °C';
-    const res = c.raison ? 'ne grandit pas' : categorie(c.Vmax).nom.toLowerCase() + ' au plus fort';
-    const ligne = el('div', { style: 'border-bottom:1px solid #d3dde5;padding:5px 0;font-size:.93rem;line-height:1.35' });
-    ligne.innerHTML = '<strong>' + lieu + '</strong> (' + eau + (delta ? ', réchauffement + ' + nombreFR(delta, 1) + ' °C' : '') + ')' +
-      (c.nomLieu ? ' <span class="coord">' + coord + '</span>' : '') + '<br>Force maximale : <strong>' +
-      Math.round(c.Vmax) + ' km/h</strong>, ' + res + '.';
+    const eau = d.t == null ? 'sur terre' : 'eau à ' + nombreFR(d.t) + ' °C';
+    const res = c.raison ? 'ne grandit pas, disparaît' : 'au plus fort : ' + categorie(c.Vmax).nom.toLowerCase();
+    const ligne = el('div', { class: 'essai' });
+    ligne.innerHTML = '<strong>' + lieu + '</strong> : ' + eau + (delta ? ' (réchauffement + ' + nombreFR(delta, 1) + ' °C)' : '') +
+      ', force maximale <strong>' + Math.round(c.Vmax) + ' km/h</strong>, ' + res + '.';
     journal.prepend(ligne);
   }
 
@@ -132,9 +126,7 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
       c.V -= c.V / 30;
     }
     if (!c.raison) {
-      c.message = terre ? "Sur terre : plus d'eau chaude qui s'évapore, le cyclone faiblit."
-        : t < seuil() ? "L'eau est plus froide : le cyclone faiblit."
-          : c.V > c.Vmax - 1 ? "L'eau est chaude : le cyclone se renforce." : "L'eau est chaude : le cyclone garde sa force.";
+      changer(c, terre || t < seuil() || Math.abs(c.lat) < C.latMin ? 'faiblit' : c.V > c.Vmax - 1 ? 'grandit' : 'garde');
     }
     c.surTerre = terre;
     c.heures++;
@@ -189,9 +181,9 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     for (const l of D.valeurs.lieuxCyclones) {
       const x = P.px(l.lon), y = P.py(l.lat);
       ctx.save(); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
-      ctx.beginPath(); ctx.arc(x, y, 14, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-      ctx.font = '700 15px Segoe UI, sans-serif'; ctx.textAlign = 'left';
-      ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText(l.nom, x + 18, y + 5); ctx.fillStyle = '#111'; ctx.fillText(l.nom, x + 18, y + 5);
+      ctx.beginPath(); ctx.arc(x, y, 17, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = '700 21px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+      ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.strokeText(l.nom, x + 22, y + 7); ctx.fillStyle = '#111'; ctx.fillText(l.nom, x + 22, y + 7);
       ctx.restore();
     }
     for (const c of anciens) dessinerTrace(c, false);
@@ -210,7 +202,9 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     dessinerJauge(ctx, 118, 132, 92, V, cyc && cyc.fini ? 'Force maximale atteinte' : 'Force du vent');
     if (cyc) {
       ctx.save(); ctx.font = '15px Segoe UI, sans-serif'; ctx.textAlign = 'left';
-      const msg = (cyc.fini ? '' : 'Jour ' + (1 + Math.floor(cyc.heures / 24)) + ' : ') + cyc.message;
+      // bulle : des données, jamais de cause
+      const ici = cyc.surTerre ? 'sur terre' : 'eau à ' + nombreFR(eau(cyc.lon, cyc.lat) != null ? eau(cyc.lon, cyc.lat) : (cyc.tEau || 0)) + ' °C';
+      const msg = cyc.fini ? cyc.message : 'Jour ' + (1 + Math.floor(cyc.heures / 24)) + ' · ' + ici + ' · ' + cyc.message.charAt(0).toLowerCase() + cyc.message.slice(1).replace(/\.$/, '');
       const lignes = couper(msg, 410);
       const w = Math.max(...lignes.map(l => ctx.measureText(l).width)) + 24;
       ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.strokeStyle = cyc.raison ? '#7a1f1f' : '#2a8a4a'; ctx.lineWidth = 2;
@@ -220,8 +214,9 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
       ctx.restore();
     } else {
       ctx.save(); ctx.font = '600 16px Segoe UI, sans-serif'; ctx.textAlign = 'left';
-      ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(254, 74, 380, 30);
-      ctx.fillStyle = '#0b3954'; ctx.fillText('Clique sur la carte pour poser une perturbation.', 264, 94);
+      const txt = T('cyclones.etat.attente');
+      ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(254, 74, ctx.measureText(txt).width + 20, 30);
+      ctx.fillStyle = '#0b3954'; ctx.fillText(txt, 264, 94);
       ctx.restore();
     }
   }
@@ -233,7 +228,7 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     const [x, y] = sc.versScene(e.clientX, e.clientY);
     if (!P.dedans(x, y)) return;
     // un toucher près d'un lieu marqué le prend exactement
-    for (const l of D.valeurs.lieuxCyclones) if (Math.hypot(x - P.px(l.lon), y - P.py(l.lat)) < 16) { poser(l.lon, l.lat, l.nom); return; }
+    for (const l of D.valeurs.lieuxCyclones) if (Math.hypot(x - P.px(l.lon), y - P.py(l.lat)) < 22) { poser(l.lon, l.lat, l.nom); return; }
     poser(P.lon(x), P.lat(y));
   });
   sc.cv.addEventListener('pointermove', (e) => {

@@ -1,5 +1,20 @@
 // Petits outils d'interface partagés par les scènes.
 
+// Repli pour les navigateurs anciens (Firefox avant 112, Chrome avant 99) : sans roundRect,
+// la fiche de Brest, le cadran du vent et les bulles ne s'affichaient pas.
+if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    r = Math.max(0, Math.min(typeof r === 'number' ? r : (r && r[0]) || 0, Math.abs(w) / 2, Math.abs(h) / 2));
+    this.moveTo(x + r, y);
+    this.lineTo(x + w - r, y); this.arcTo(x + w, y, x + w, y + r, r);
+    this.lineTo(x + w, y + h - r); this.arcTo(x + w, y + h, x + w - r, y + h, r);
+    this.lineTo(x + r, y + h); this.arcTo(x, y + h, x, y + h - r, r);
+    this.lineTo(x, y + r); this.arcTo(x, y, x + r, y, r);
+    this.closePath();
+    return this;
+  };
+}
+
 // Canvas qui remplit sa zone, avec une scène dessinée dans un repère fixe (largeur LW x hauteur LH)
 // centré et mis à l'échelle. Renvoie { cv, ctx, versScene(x, y), echelle() }.
 export function canvasScene(zone, LW, LH, dessiner) {

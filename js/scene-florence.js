@@ -1,6 +1,6 @@
 // Étape 3 des Cyclones : le vrai trajet de l'ouragan Florence (HURDAT2, NHC).
-import { canvasScene, bascule, plusOptions } from './ui.js?v=202612132328';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerJauge, categorie, spirale } from './carte.js?v=202612132328';
+import { canvasScene, bascule, plusOptions } from './ui.js?v=202612140003';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerJauge, categorie, spirale } from './carte.js?v=202612140003';
 
 const REG = { lon0: -88, lon1: -12, lat0: 8, lat1: 46 };
 
@@ -123,7 +123,7 @@ export function sceneFlorence({ zone, outils, extra, T, D, el }) {
     ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.strokeStyle = '#0b3954'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(300, 8, 330, 58, 8); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#0b3954'; ctx.font = '700 18px Segoe UI, sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText('Le ' + p.d + '/2018 à ' + p.h + ' (TU)', 312, 32);
+    ctx.fillText('Le ' + p.d + '/2018 à ' + p.h, 312, 32);
     ctx.font = '600 15px Segoe UI, sans-serif'; ctx.fillStyle = p.terre ? '#7a1f1f' : '#0b6aa2';
     ctx.fillText(p.terre ? 'Sur terre (États-Unis)' : 'En mer', 312, 56);
     ctx.restore();

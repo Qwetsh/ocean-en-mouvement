@@ -1,19 +1,19 @@
 // Application « Océan en mouvement » : chargement, accueil, missions et étapes.
-import { lireTextes, enHTML, remplacer } from './textes.js?v=202612132328';
-import { sceneBac } from './scene-bac.js?v=202612132328';
-import { sceneBrest } from './scene-brest.js?v=202612132328';
-import { sceneOceans } from './scene-oceans.js?v=202612132328';
-import { sceneCyclone } from './scene-cyclone.js?v=202612132328';
-import { sceneFlorence } from './scene-florence.js?v=202612132328';
+import { lireTextes, enHTML, remplacer } from './textes.js?v=202612140003';
+import { sceneBac } from './scene-bac.js?v=202612140003';
+import { sceneBrest } from './scene-brest.js?v=202612140003';
+import { sceneOceans } from './scene-oceans.js?v=202612140003';
+import { sceneCyclone } from './scene-cyclone.js?v=202612140003';
+import { sceneFlorence } from './scene-florence.js?v=202612140003';
 
 const app = document.getElementById('app');
 
 const MISSIONS = {
   courants: [
     { cle: 'courants.1', scene: sceneBac, opts: { mode: 'verser' } },
-    { cle: 'courants.2', scene: sceneBac, opts: { mode: 'cloison' } },
-    { cle: 'courants.3', scene: sceneBac, opts: { mode: 'vent' } },
-    { cle: 'courants.4', scene: sceneBrest, opts: {} },
+    { cle: 'courants.2', scene: sceneBac, opts: { mode: 'vent' } },
+    { cle: 'courants.3', scene: sceneBrest, opts: {} },
+    { cle: 'courants.4', scene: sceneBac, opts: { mode: 'cloison' } },
   ],
   cyclones: [
     { cle: 'cyclones.1', scene: sceneOceans, opts: {} },
@@ -28,19 +28,19 @@ async function charger() {
   const txt = (u) => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.text(); });
   const bin = (u) => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }).then(b => new Uint8Array(b));
   const [textes, valeurs, terres, florence, m01, m02, m08, m09, moteur, worker] = await Promise.all([
-    txt('contenu/textes.txt?v=202612132328').then(lireTextes),
-    txt('donnees/valeurs.json?v=202612132328').then(JSON.parse),
-    txt('donnees/terres.json?v=202612132328').then(JSON.parse),
-    txt('donnees/florence.json?v=202612132328').then(JSON.parse),
-    bin('donnees/sst_m01.bin?v=202612132328'), bin('donnees/sst_m02.bin?v=202612132328'), bin('donnees/sst_m08.bin?v=202612132328'), bin('donnees/sst_m09.bin?v=202612132328'),
-    txt('js/bac-moteur.js?v=202612132328'), txt('js/bac-worker.js?v=202612132328'),
+    txt('contenu/textes.txt?v=202612140003').then(lireTextes),
+    txt('donnees/valeurs.json?v=202612140003').then(JSON.parse),
+    txt('donnees/terres.json?v=202612140003').then(JSON.parse),
+    txt('donnees/florence.json?v=202612140003').then(JSON.parse),
+    bin('donnees/sst_m01.bin?v=202612140003'), bin('donnees/sst_m02.bin?v=202612140003'), bin('donnees/sst_m08.bin?v=202612140003'), bin('donnees/sst_m09.bin?v=202612140003'),
+    txt('js/bac-moteur.js?v=202612140003'), txt('js/bac-worker.js?v=202612140003'),
   ]);
   // le fil de calcul du bac est fabriqué ici, sans nouveau téléchargement
   const code = moteur + '\n' + worker.replace(/importScripts\([^)]*\);?/, '');
   const workerURL = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
   // photo de Florence : chargée d'avance
   const photo = new Image();
-  photo.src = 'images/florence-iss.jpg?v=202612132328';
+  photo.src = 'images/florence-iss.jpg?v=202612140003';
   await new Promise(res => { photo.onload = photo.onerror = res; });
   // bandeau de terres pré-calculé (boîtes englobantes) pour les tests « sur terre »
   return { textes, valeurs, terres, florence, sst: { 1: m01, 2: m02, 8: m08, 9: m09 }, workerURL, photo };
@@ -162,24 +162,22 @@ function mission(id, num, qInit) {
 
   const defile = el('div', { class: 'defile' });
   defile.append(el('h2', null, T(et.cle + '.titre')));
-  defile.append(el('div', { class: 'consigne-etape', html: enHTML(T(et.cle + '.consigne')) }));
+  if (D.textes[et.cle + '.intro']) defile.append(el('p', { class: 'intro-etape', html: enHTML(T(et.cle + '.intro')).replace(/^<p>|<\/p>$/g, '') }));
+  // la consigne de manipulation peut changer d'une question à l'autre : [<étape>.consigne.<numéro>]
+  const consigne = el('div', { class: 'consigne-etape' });
+  defile.append(consigne);
 
-  // une question à la fois : le cadre, puis ce que la scène ajoute (essais...), puis les textes repliés
+  // une question à la fois : le cadre, la fin de mission, puis ce que la scène ajoute, puis les textes repliés
   const items = decouper(T(et.cle + '.questions'));
   const total = Math.max(0, ...etapes.flatMap(e => decouper(D.textes[e.cle + '.questions'] || '').filter(x => !x.bonus).map(x => x.num)));
   const nbBonus = items.filter(x => x.bonus).length;
   const cadre = el('div', { class: 'questions' });
   defile.append(cadre);
-  // fin de mission : sous la dernière question obligatoire
-  const finMission = el('div', { class: 'fin-mission', html: enHTML(T('fin.mission')) });
+  const finMission = el('div', { class: 'fin-mission', html: enHTML(T('fin.' + id)) });
   finMission.hidden = true;
   defile.append(finMission);
   const extra = el('div', { class: 'extra' });
   defile.append(extra);
-  if (D.textes[et.cle + '.asavoir']) {
-    const txt = T(et.cle + '.asavoir').replace(/^\*\*À savoir\*\*\s*:\s*/, '');
-    defile.append(el('details', { class: 'simplifie asavoir-replie' }, el('summary', null, T('asavoir')), el('div', { class: 'asavoir', html: enHTML(majuscule(txt)) })));
-  }
   if (D.textes[et.cle + '.simplifie']) {
     defile.append(el('details', { class: 'simplifie' }, el('summary', null, T('simplifie')), el('div', { html: enHTML(T(et.cle + '.simplifie')) })));
   }
@@ -192,20 +190,26 @@ function mission(id, num, qInit) {
   function montrer(i) {
     iq = i;
     const it = items[i];
+    const cleQ = it && !it.bonus ? et.cle + '.consigne.' + it.num : null;
+    consigne.innerHTML = enHTML(cleQ && D.textes[cleQ] ? D.textes[cleQ] : T(et.cle + '.consigne'));
     cadre.innerHTML = '';
     if (it) {
       const k = it.bonus ? items.slice(0, i + 1).filter(x => x.bonus).length : 0;
       cadre.append(el('h3', null, it.bonus ? remplacer(T('bonus.titre'), { n: k, total: nbBonus }) : remplacer(T('question.titre'), { n: it.num, total })));
       cadre.append(el('div', { class: 'texte-question', html: enHTML(it.texte) }));
       cadre.append(el('p', { class: 'case' }, it.bonus ? T('bonus.case') : remplacer(T('question.case'), { n: it.num })));
-      const cleAide = et.cle + '.aide.' + it.num;
-      if (!it.bonus && D.textes[cleAide]) {
-        cadre.append(el('details', { class: 'aide' }, el('summary', null, D.textes[cleAide + '.bouton'] || T('bouton.aide')), el('div', { html: enHTML(T(cleAide)) })));
-      }
-      // les bonus n'apparaissent qu'après la dernière question de l'étape
-      if (i === items.length - 1 && D.textes[et.cle + '.bonus']) {
-        cadre.append(el('details', { class: 'bonus-replie' }, el('summary', null, T('bouton.bonus')),
-          el('div', { class: 'bonus', html: enHTML(T(et.cle + '.bonus')) + '<p class="case">' + T('bonus.case') + '</p>' })));
+      if (!it.bonus) {
+        const c = et.cle + '.', n = it.num;
+        if (D.textes[c + 'aide.' + n]) {
+          cadre.append(el('details', { class: 'aide' }, el('summary', null, D.textes[c + 'aide.' + n + '.bouton'] || T('bouton.aide')), el('div', { html: enHTML(T(c + 'aide.' + n)) })));
+        }
+        if (D.textes[c + 'info.' + n]) cadre.append(el('div', { class: 'info', html: enHTML(T(c + 'info.' + n)) }));
+        if (D.textes[c + 'asavoir.' + n]) {
+          cadre.append(el('div', { class: 'asavoir', html: '<p><strong>' + T('asavoir') + '</strong> : ' + enHTML(T(c + 'asavoir.' + n)).replace(/^<p>/, '') }));
+        }
+        if (D.textes[c + 'asavoir-replie.' + n]) {
+          cadre.append(el('details', { class: 'aide asavoir-replie' }, el('summary', null, T('asavoir')), el('div', { html: enHTML(T(c + 'asavoir-replie.' + n)) })));
+        }
       }
     }
     finMission.hidden = !(it && !it.bonus && it.num === total);

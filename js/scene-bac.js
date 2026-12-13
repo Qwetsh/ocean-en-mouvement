@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612132328';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612140003';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -409,9 +409,11 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     const xd = cx + 60, xg = cx - 60 - lw;
     // si le tube gêne des deux côtés : juste au-delà du tube, du côté du gobelet
     const xa = tbx < cx ? tbx + 16 : tbx - 16 - lw;
-    const ex = [xd, xg].find(x => tient(x) && !tube(x))
-      ?? [xa].find(x => tient(x) && !tube(x) && !surGob(x))
-      ?? [xd, xg].find(tient) ?? Math.max(6, Math.min(LW - 6 - lw, xd));
+    // (sans « ?? », pour les navigateurs anciens)
+    const premier = (...v) => v.find(e => e !== undefined);
+    const ex = premier([xd, xg].find(x => tient(x) && !tube(x)),
+      [xa].find(x => tient(x) && !tube(x) && !surGob(x)),
+      [xd, xg].find(tient), Math.max(6, Math.min(LW - 6 - lw, xd)));
     // ce que les étiquettes du thermomètre doivent éviter : l'étiquette et le gobelet lui-même (droit ou penché)
     const dy = enCours ? 48 : 46;
     obstaclesGob = [{ x0: ex, x1: ex + lw, y0: 44, y1: 110 }, { x0: cx - dxG, x1: cx + dxG, y0: cy - dy, y1: cy + dy }];

@@ -19,7 +19,8 @@ fabriqués dans `outils/`.
   - golfe du Saint-Laurent (case 47,5° N, 62,5° O), janvier : 0,2 °C ;
   - au large des Antilles (case 15,5° N, 55,5° O), septembre : 28,7 °C ;
   - sur l'équateur (case 0,5° N, 30,5° O), septembre : 26,7 °C ;
-  - au large de la Bretagne (case 47,5° N, 8,5° O), août : 18,2 °C.
+  - au large de la Bretagne (case 47,5° N, 8,5° O), septembre : 17,7 °C (c'est la valeur affichée
+    par l'application, qui utilise la carte de septembre ; en août, la même case est à environ 18 °C).
 
 ## Côtes et continents
 
