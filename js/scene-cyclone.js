@@ -10,8 +10,8 @@
 // - trajet simplifié : vers l'ouest sous les tropiques, puis vers le nord-est.
 // Bonus réchauffement : la mer est réchauffée partout de « delta » et le seuil monte d'autant ;
 // seule la force maximale augmente (pas le nombre de naissances).
-import { canvasScene, curseur, bascule, nombreFR } from './ui.js?v=202612131642';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstEn, categorie, spirale } from './carte.js?v=202612131642';
+import { canvasScene, curseur, bascule, nombreFR } from './ui.js?v=202612131644';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstMer, creerTestTerre, categorie, spirale } from './carte.js?v=202612131644';
 
 const REG = { lon0: -100, lon1: 20, lat0: -12, lat1: 60 };
 
@@ -25,6 +25,8 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
   const anciens = [];                // trajets précédents
   const journal = el('div', { class: 'journal' });
 
+  const surTerre = creerTestTerre(D.terres);
+  const eau = (lon, lat) => surTerre(lon, lat) ? null : sstMer(grille, lon, lat, delta);
   const seuil = () => C.seuil + delta;
   const kmhMax = (t) => 3.6 * (C.mpi.A + C.mpi.B * Math.exp(C.mpi.C * (t - C.mpi.T0)));
 
@@ -56,7 +58,7 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
 
   function poser(lon, lat) {
     if (cyc && !cyc.fini) finir(cyc, 'interrompu');
-    const t = sstEn(grille, lon, lat, delta);
+    const t = eau(lon, lat);
     let raison = null;
     if (t == null) raison = 'terre';
     else if (Math.abs(lat) < C.latMin) raison = 'equateur';
@@ -96,10 +98,10 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     const sm = s * s * (3 - 2 * s);
     const u = -20 * (1 - sm) + 26 * sm, v = (6 + 10 * sm) * Math.sign(c.lat || 1);   // km/h
     c.lon += u / (111 * Math.cos(c.lat * Math.PI / 180)); c.lat += v / 111;
-    const t = sstEn(grille, c.lon, c.lat, delta);
+    const t = eau(c.lon, c.lat);
     const terre = t == null;
     if (c.raison) {
-      c.V = Math.max(0, c.V - 2);                         // la perturbation s'efface
+      c.V = Math.max(0, c.V - 0.5);                       // la perturbation s'efface
     } else if (terre) {
       if (!c.surTerre) c.V *= C.terre.R;                  // arrivée sur la côte
       const Vb = C.terre.Vb_kt * 1.852;

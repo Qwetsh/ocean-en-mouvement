@@ -1,6 +1,6 @@
 // Étape 1 des Cyclones : la carte du monde des températures de l'eau.
-import { canvasScene, bascule, caseACocher, nombreFR } from './ui.js?v=202612131642';
-import { projection, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerSeuil, sstEn } from './carte.js?v=202612131642';
+import { canvasScene, bascule, caseACocher, nombreFR } from './ui.js?v=202612131644';
+import { projection, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerSeuil, sstMer, creerTestTerre } from './carte.js?v=202612131644';
 
 const REG = { lon0: -180, lon1: 180, lat0: -62, lat1: 66 };
 
@@ -8,6 +8,7 @@ export function sceneOceans({ zone, outils, T, D, el }) {
   const LW = 1000, LH = 420;
   const P = projection(REG, 0, 50, LW, 360);
   let mois = 9, seuil = false, point = null;
+  const surTerre = creerTestTerre(D.terres);
 
   outils.append(
     el('span', { class: 'etiquette' }, 'Mois'),
@@ -35,10 +36,10 @@ export function sceneOceans({ zone, outils, T, D, el }) {
       const x = P.px(point.lon), y = P.py(point.lat);
       ctx.save();
       ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.stroke();
-      const t = sstEn(D.sst[mois], point.lon, point.lat);
+      const t = surTerre(point.lon, point.lat) ? null : sstMer(D.sst[mois], point.lon, point.lat);
       const lat = Math.abs(point.lat).toFixed(0) + '° ' + (point.lat >= 0 ? 'N' : 'S');
       const lon = Math.abs(point.lon).toFixed(0) + '° ' + (point.lon >= 0 ? 'E' : 'O');
-      const l1 = t == null ? 'Terre : pas de mesure' : 'Eau : ' + nombreFR(t) + ' °C';
+      const l1 = t == null ? "Continent : pas de température de l'eau" : 'Eau : ' + nombreFR(t) + ' °C';
       const l2 = 'Latitude ' + lat + ', longitude ' + lon;
       ctx.font = '700 17px Segoe UI, sans-serif'; const w1 = ctx.measureText(l1).width;
       ctx.font = '14px Segoe UI, sans-serif'; const w = Math.max(w1, ctx.measureText(l2).width) + 24;

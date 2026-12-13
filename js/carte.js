@@ -1,5 +1,5 @@
 // Cartes : projection, température de l'eau (NOAA OI SST), terres (Natural Earth), quadrillage.
-import { couleurSST } from './ui.js?v=202612131642';
+import { couleurSST } from './ui.js?v=202612131644';
 
 // Projection équirectangulaire d'une région dans un rectangle (x, y, w, h) du repère de la scène.
 export function projection(reg, x, y, w, h) {
@@ -197,4 +197,39 @@ export function spirale(ctx, x, y, taille, couleur, angle) {
   }
   ctx.fillStyle = couleur; ctx.beginPath(); ctx.arc(0, 0, taille * 0.22, 0, 7); ctx.fill();
   ctx.restore();
+}
+
+// Test « sur terre » d'après les côtes dessinées (règle pair-impair, comme le dessin)
+export function creerTestTerre(terres) {
+  const boites = terres.map(r => {
+    let a = 1e9, b = -1e9, c = 1e9, d = -1e9;
+    for (let k = 0; k < r.length; k += 2) { if (r[k] < a) a = r[k]; if (r[k] > b) b = r[k]; if (r[k + 1] < c) c = r[k + 1]; if (r[k + 1] > d) d = r[k + 1]; }
+    return [a, b, c, d];
+  });
+  return (lon, lat) => {
+    let dedans = false;
+    for (let n = 0; n < terres.length; n++) {
+      const bx = boites[n];
+      if (lon < bx[0] || lon > bx[1] || lat < bx[2] || lat > bx[3]) continue;
+      const r = terres[n], m = r.length;
+      for (let i = 0, j = m - 2; i < m; j = i, i += 2) {
+        const yi = r[i + 1], yj = r[j + 1];
+        if ((yi > lat) !== (yj > lat) && lon < (r[j] - r[i]) * (lat - yi) / (yj - yi) + r[i]) dedans = !dedans;
+      }
+    }
+    return dedans;
+  };
+}
+
+// température de la mer près d'une côte : si la case est marquée « terre » dans la grille de la
+// NOAA, on prend la moyenne des cases de mer voisines
+export function sstMer(grille, lon, lat, delta = 0) {
+  const t = sstEn(grille, lon, lat, delta);
+  if (t != null) return t;
+  let s = 0, n = 0;
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const v = sstEn(grille, lon + a, lat + b, delta);
+    if (v != null) { s += v; n++; }
+  }
+  return n ? s / n : null;
 }
