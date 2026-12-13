@@ -45,3 +45,11 @@ node outils/essai_bac.js cloison40
 ```
 
 compare la vitesse du front d'eau chaude à la théorie et écrit une image dans `outils/essais/`.
+
+## Ordinateur lent
+
+La grille du bac est choisie à la première ouverture, d'après une mesure rapide. Si ensuite le
+calcul ne suit plus le temps réel pendant environ 4 secondes, l'application le signale et passe à
+une grille plus grosse au prochain « Recommencer ». Le chronomètre compte toujours le temps du bac :
+les mesures restent justes, même au ralenti. Pour voir ce comportement sur un ordinateur rapide,
+ajouter `?lent=60` à l'adresse (chaque pas de calcul est alors freiné de 60 ms).
