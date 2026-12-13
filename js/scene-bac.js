@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131751';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131756';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -48,6 +48,7 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
   let glisse = false, departVerse = null, versementEnCours = false;
   // plusieurs gobelets : endroit choisi (m, null = à gauche), nombre versé, réglages du gobelet en cours
   let xVerse = null, nbGob = 0, gobEnCours = null, placer = false;
+  let etiquetteGob = null;   // place de l'étiquette du gobelet (pour que le thermomètre s'en écarte)
   let traces = null;
   const fond = document.createElement('canvas');
   const fctx = fond.getContext('2d');
@@ -363,22 +364,23 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
       ctx.beginPath(); ctx.moveTo(bx, by);
       ctx.quadraticCurveTo(bx - 14, by + 10, bx - 16 + Math.sin(t / 80) * 1.5, BY0 + 2); ctx.stroke();
     }
-    // étiquette du gobelet, à côté de lui (à droite, ou à gauche s'il est trop à droite)
+    // étiquette du gobelet : elle le suit, à sa droite, ou à sa gauche s'il n'y a pas la place ;
+    // les étiquettes du thermomètre s'écartent ensuite d'elle (voir dessinerThermometre)
+    const l1 = 'Gobelet : 400 mL', l2 = g.T + ' °C' + (g.sale ? ', eau salée' : ''), l3 = 'Gobelets versés : ' + nbGob + ' sur ' + MAX_GOBELETS;
+    ctx.font = '600 17px Segoe UI, sans-serif';
+    let lw = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width);
+    ctx.font = '14px Segoe UI, sans-serif';
+    lw = Math.max(lw, ctx.measureText(l3).width);
+    let ex = cx + 60;                                        // cx : gobelet droit ou penché
+    if (ex + lw > LW - 6) ex = cx - 60 - lw;
+    if (ex < 6) ex = 6;
+    etiquetteGob = { x0: ex, x1: ex + lw, y0: 44, y1: 110 };
+    ctx.textAlign = 'left';
     ctx.fillStyle = '#1b2a35'; ctx.font = '600 17px Segoe UI, sans-serif';
-    // côté libre : pas sur l'étiquette du thermomètre (de tx - 60 à tx + 175), pas hors de l'écran
-    const tx = px(thermo.x), gene = (a, b) => b > tx - 60 && a < tx + 175;
-    const droiteOk = cx + 60 + 190 < LW && !gene(cx + 60, cx + 250);
-    const gaucheOk = cx - 250 > 0 && !gene(cx - 250, cx - 60);
-    let ex, aligne;
-    if (droiteOk) { ex = cx + 60; aligne = 'left'; }
-    else if (gaucheOk) { ex = cx - 60; aligne = 'right'; }
-    else if (tx > LW / 2) { ex = BX0 + 10; aligne = 'left'; }      // aucun côté libre : à l'autre bout du bac
-    else { ex = BX1 - 10; aligne = 'right'; }
-    ctx.textAlign = aligne;
-    ctx.fillText('Gobelet : 400 mL', ex, 62);
-    ctx.fillText(g.T + ' °C' + (g.sale ? ', eau salée' : ''), ex, 84);
+    ctx.fillText(l1, ex, 62);
+    ctx.fillText(l2, ex, 84);
     ctx.font = '14px Segoe UI, sans-serif'; ctx.fillStyle = '#5b6b78';
-    ctx.fillText('Gobelets versés : ' + nbGob + ' sur ' + MAX_GOBELETS, ex, 104);
+    ctx.fillText(l3, ex, 104);
   }
 
   function dessinerVent(t) {
@@ -448,14 +450,27 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     // étiquette au-dessus du thermomètre
     const t = thermo.z <= 0.12 ? temperatureEn(thermo.x, thermo.z) : null;
     const txt = t == null ? '--' : nombreFR(t) + ' °C';
+    // les étiquettes du thermomètre prennent la première place libre : pas sur l'étiquette du gobelet
+    const G = mode === 'verser' ? etiquetteGob : null;
+    const touche = (r, o) => !!o && r.x0 < o.x1 + 6 && r.x1 > o.x0 - 6 && r.y0 < o.y1 + 4 && r.y1 > o.y0 - 4;
+    const dansCadre = (x, w) => Math.max(4, Math.min(LW - 4 - w, x));
     ctx.font = '700 20px Segoe UI, sans-serif';
     const lw = ctx.measureText(txt).width + 18;
-    let lx = bx - lw / 2, ly = bz - haut - 34;
-    if (lx < 4) lx = 4; if (lx + lw > LW - 4) lx = LW - 4 - lw; if (ly < 4) ly = 4;
-    ctx.fillStyle = '#0b3954'; ctx.beginPath(); ctx.roundRect(lx, ly, lw, 30, 6); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(txt, lx + 9, ly + 22);
-    ctx.fillStyle = '#5b6b78'; ctx.font = '13px Segoe UI, sans-serif';
-    ctx.fillText('thermomètre (déplace-le)', Math.min(Math.max(4, bx + 12), LW - 160), Math.max(16, bz - haut + 14));
+    const yHaut = Math.max(4, bz - haut - 34), yCote = Math.max(4, bz - haut + 6);
+    const placesR = [[bx - lw / 2, yHaut], [bx + 12, yHaut], [bx - 12 - lw, yHaut], [bx + 12, yCote], [bx - 12 - lw, yCote]]
+      .map(([x, y]) => ({ x0: dansCadre(x, lw), x1: dansCadre(x, lw) + lw, y0: y, y1: y + 30 }));
+    const R = placesR.find(r => !touche(r, G)) || placesR[0];
+    ctx.fillStyle = '#0b3954'; ctx.beginPath(); ctx.roundRect(R.x0, R.y0, lw, 30, 6); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(txt, R.x0 + 9, R.y0 + 22);
+    const mention = 'thermomètre (déplace-le)';
+    ctx.font = '13px Segoe UI, sans-serif';
+    const mw = ctx.measureText(mention).width;
+    const yM = Math.max(16, bz - haut + 14);
+    const placesM = [[bx + 12, yM], [bx - 12 - mw, yM], [bx + 12, R.y1 + 16], [bx - 12 - mw, R.y1 + 16], [bx + 12, yM + 40], [bx - 12 - mw, yM + 40]]
+      .map(([x, y]) => ({ x0: dansCadre(x, mw), x1: dansCadre(x, mw) + mw, y0: y - 12, y1: y + 3 }));
+    const M = placesM.find(m => !touche(m, G) && !touche(m, R)) || placesM[0];
+    ctx.fillStyle = '#5b6b78';
+    ctx.fillText(mention, M.x0, M.y0 + 12);
   }
 
   function dessinerLegende() {
