@@ -1,6 +1,6 @@
 // Étape 1 des Cyclones : la carte du monde des températures de l'eau.
-import { canvasScene, bascule, caseACocher, nombreFR } from './ui.js';
-import { projection, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerSeuil, sstEn } from './carte.js';
+import { canvasScene, bascule, caseACocher, nombreFR } from './ui.js?v=202612131639';
+import { projection, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerSeuil, sstEn } from './carte.js?v=202612131639';
 
 const REG = { lon0: -180, lon1: 180, lat0: -62, lat1: 66 };
 

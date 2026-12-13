@@ -10,8 +10,8 @@
 // - trajet simplifié : vers l'ouest sous les tropiques, puis vers le nord-est.
 // Bonus réchauffement : la mer est réchauffée partout de « delta » et le seuil monte d'autant ;
 // seule la force maximale augmente (pas le nombre de naissances).
-import { canvasScene, curseur, bascule, nombreFR } from './ui.js';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstEn, categorie, spirale } from './carte.js';
+import { canvasScene, curseur, bascule, nombreFR } from './ui.js?v=202612131639';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstEn, categorie, spirale } from './carte.js?v=202612131639';
 
 const REG = { lon0: -100, lon1: 20, lat0: -12, lat1: 56 };
 
