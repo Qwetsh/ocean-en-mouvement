@@ -1,10 +1,10 @@
 // Application « Océan en mouvement » : chargement, accueil, missions et étapes.
-import { lireTextes, enHTML, remplacer } from './textes.js?v=202612140003';
-import { sceneBac } from './scene-bac.js?v=202612140003';
-import { sceneBrest } from './scene-brest.js?v=202612140003';
-import { sceneOceans } from './scene-oceans.js?v=202612140003';
-import { sceneCyclone } from './scene-cyclone.js?v=202612140003';
-import { sceneFlorence } from './scene-florence.js?v=202612140003';
+import { lireTextes, enHTML, remplacer } from './textes.js?v=202612140023';
+import { sceneBac } from './scene-bac.js?v=202612140023';
+import { sceneBrest } from './scene-brest.js?v=202612140023';
+import { sceneOceans } from './scene-oceans.js?v=202612140023';
+import { sceneCyclone } from './scene-cyclone.js?v=202612140023';
+import { sceneFlorence } from './scene-florence.js?v=202612140023';
 
 const app = document.getElementById('app');
 
@@ -28,19 +28,19 @@ async function charger() {
   const txt = (u) => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.text(); });
   const bin = (u) => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }).then(b => new Uint8Array(b));
   const [textes, valeurs, terres, florence, m01, m02, m08, m09, moteur, worker] = await Promise.all([
-    txt('contenu/textes.txt?v=202612140003').then(lireTextes),
-    txt('donnees/valeurs.json?v=202612140003').then(JSON.parse),
-    txt('donnees/terres.json?v=202612140003').then(JSON.parse),
-    txt('donnees/florence.json?v=202612140003').then(JSON.parse),
-    bin('donnees/sst_m01.bin?v=202612140003'), bin('donnees/sst_m02.bin?v=202612140003'), bin('donnees/sst_m08.bin?v=202612140003'), bin('donnees/sst_m09.bin?v=202612140003'),
-    txt('js/bac-moteur.js?v=202612140003'), txt('js/bac-worker.js?v=202612140003'),
+    txt('contenu/textes.txt?v=202612140023').then(lireTextes),
+    txt('donnees/valeurs.json?v=202612140023').then(JSON.parse),
+    txt('donnees/terres.json?v=202612140023').then(JSON.parse),
+    txt('donnees/florence.json?v=202612140023').then(JSON.parse),
+    bin('donnees/sst_m01.bin?v=202612140023'), bin('donnees/sst_m02.bin?v=202612140023'), bin('donnees/sst_m08.bin?v=202612140023'), bin('donnees/sst_m09.bin?v=202612140023'),
+    txt('js/bac-moteur.js?v=202612140023'), txt('js/bac-worker.js?v=202612140023'),
   ]);
   // le fil de calcul du bac est fabriqué ici, sans nouveau téléchargement
   const code = moteur + '\n' + worker.replace(/importScripts\([^)]*\);?/, '');
   const workerURL = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
   // photo de Florence : chargée d'avance
   const photo = new Image();
-  photo.src = 'images/florence-iss.jpg?v=202612140003';
+  photo.src = 'images/florence-iss.jpg?v=202612140023';
   await new Promise(res => { photo.onload = photo.onerror = res; });
   // bandeau de terres pré-calculé (boîtes englobantes) pour les tests « sur terre »
   return { textes, valeurs, terres, florence, sst: { 1: m01, 2: m02, 8: m08, 9: m09 }, workerURL, photo };
@@ -181,6 +181,9 @@ function mission(id, num, qInit) {
   if (D.textes[et.cle + '.simplifie']) {
     defile.append(el('details', { class: 'simplifie' }, el('summary', null, T('simplifie')), el('div', { html: enHTML(T(et.cle + '.simplifie')) })));
   }
+  // tout en bas : ce qui ne sert pas à répondre (photo, sources)
+  const pied = el('div', { class: 'pied' });
+  defile.append(pied);
 
   const btnPrec = el('button', { class: 'precedent', type: 'button' }, '◀ ' + T('bouton.qprecedente'));
   const btnSuiv = el('button', { class: 'suivant', type: 'button' });
@@ -197,7 +200,7 @@ function mission(id, num, qInit) {
       const k = it.bonus ? items.slice(0, i + 1).filter(x => x.bonus).length : 0;
       cadre.append(el('h3', null, it.bonus ? remplacer(T('bonus.titre'), { n: k, total: nbBonus }) : remplacer(T('question.titre'), { n: it.num, total })));
       cadre.append(el('div', { class: 'texte-question', html: enHTML(it.texte) }));
-      cadre.append(el('p', { class: 'case' }, it.bonus ? T('bonus.case') : remplacer(T('question.case'), { n: it.num })));
+      cadre.append(el('p', { class: 'case-feuille' }, it.bonus ? T('bonus.case') : remplacer(T('question.case'), { n: it.num })));
       if (!it.bonus) {
         const c = et.cle + '.', n = it.num;
         if (D.textes[c + 'aide.' + n]) {
@@ -231,8 +234,8 @@ function mission(id, num, qInit) {
   montrer(iq);
   const panneau = el('aside', { class: 'panneau' }, defile, nav);
 
-  app.append(barre, el('div', { class: 'contenu' }, scene, panneau));
-  sceneActive = et.scene({ zone, outils, extra, T, D, el, ...et.opts });
+  app.append(barre, el('div', { class: 'contenu etape-' + et.cle.replace('.', '-') }, scene, panneau));
+  sceneActive = et.scene({ zone, outils, extra, pied, T, D, el, ...et.opts });
 }
 
 function route() {

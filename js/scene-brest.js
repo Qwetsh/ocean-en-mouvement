@@ -1,6 +1,6 @@
 // Étape 4 des Courants : l'hiver à Brest et à Québec.
-import { canvasScene, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612140003';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612140003';
+import { canvasScene, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612140023';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612140023';
 
 const REG = { lon0: -95, lon1: 15, lat0: 22, lat1: 68 };
 const GULF = [[-80.5, 25], [-79.6, 30], [-76, 34.5], [-71, 37.8], [-62, 40], [-50, 42], [-40, 45], [-30, 48.5], [-20, 51.5], [-12, 54.5]];
@@ -9,7 +9,7 @@ const AIR = {
   quebec: [[-97, 50], [-90, 48.8], [-83, 47.6], [-77, 47], [-71.38, 46.8]],
 };
 
-export function sceneBrest({ zone, outils, extra, T, D, el }) {
+export function sceneBrest({ zone, outils, pied, T, D, el }) {
   const LW = 1000, LH = Math.round(hauteurPour(REG, 1000));
   const P = projection(REG, 0, 0, LW, LH);
   const V = D.valeurs.villes;
@@ -61,12 +61,12 @@ export function sceneBrest({ zone, outils, extra, T, D, el }) {
     const v = V[id];
     const x = P.px(v.lon), y = P.py(v.lat);
     const w = 300, h = 112;
-    // Brest : carte au-dessus, à gauche ; Québec : carte en dessous, à droite (elles ne se chevauchent pas)
-    let bx = id === 'brest' ? x - w - 40 : x + 30, by = id === 'brest' ? y - h - 60 : y + 36;
-    if (by < 84) by = 84;
+    // les deux fiches au-dessus de leur ville : elles ne cachent ni le Gulf Stream, ni la légende, ni l'une l'autre
+    let bx = id === 'brest' ? x - w - 40 : x - 150, by = y - h - 45;
+    if (by < 100) by = 100;
     ctx.save();
     ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.strokeStyle = '#0b3954'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(id === 'brest' ? bx + w : bx + 20, id === 'brest' ? by + h * 0.7 : by); ctx.lineTo(x, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(id === 'brest' ? bx + w : x, id === 'brest' ? by + h * 0.7 : by + h); ctx.lineTo(x, y); ctx.stroke();
     ctx.beginPath(); ctx.roundRect(bx, by, w, h, 10); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#0b3954'; ctx.font = '700 19px Segoe UI, sans-serif'; ctx.textAlign = 'left';
     ctx.fillText(v.nom, bx + 12, by + 25);
@@ -95,8 +95,8 @@ export function sceneBrest({ zone, outils, extra, T, D, el }) {
         if (x < 40 || x > LW - 70) continue;
         fleche(x, y, 56);
       }
-      // étiquette à gauche, entre deux rangées de flèches (le haut est pris par la légende et les messages)
-      const tx = P.px(-90), ty = P.py(55.5);
+      // étiquette en haut à gauche, sous la légende (les fiches des villes et les messages sont ailleurs)
+      const tx = 26, ty = 90;
       ctx.font = '600 15px Segoe UI, sans-serif';
       ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(tx - 6, ty - 16, 258, 22);
       ctx.fillStyle = '#1b2a35'; ctx.textAlign = 'left'; ctx.fillText("Vents d'ouest (les plus fréquents)", tx, ty);
@@ -149,7 +149,7 @@ export function sceneBrest({ zone, outils, extra, T, D, el }) {
     dessinerLegendeSST(ctx, 20, 30, 270, "Température de l'eau en janvier");
     for (const id of choisies) carteVille(id);
     if (air && t - air.t0 > 6000) {
-      ctx.save(); ctx.font = '15px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+      ctx.save(); ctx.font = '600 16px Segoe UI, sans-serif'; ctx.textAlign = 'left';
       let y = 8;
       // en haut à droite : ni la légende (à gauche) ni les fiches des villes (plus bas) ne les cachent
       for (const [txt, c] of [[T('courants.3.air.brest'), '#0b6aa2'], [T('courants.3.air.quebec'), '#7a3d9a']]) {
@@ -177,7 +177,7 @@ export function sceneBrest({ zone, outils, extra, T, D, el }) {
     sc.cv.style.cursor = proche(x, y) ? 'pointer' : 'default';
   });
 
-  extra.append(el('p', { style: 'font-size:.85rem;color:#5b6b78;margin:4px 0' },
+  pied.append(el('p', { style: 'font-size:.85rem;color:#5b6b78;margin:4px 0' },
     "Air : moyennes de janvier 1991-2020 (Météo-France pour Brest, Environnement Canada pour Québec). Eau : moyennes de janvier 1991-2020 (NOAA)."));
 
   return { detruire() { cancelAnimationFrame(raf); sc.arreter(); } };

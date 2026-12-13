@@ -1,10 +1,10 @@
 // Étape 3 des Cyclones : le vrai trajet de l'ouragan Florence (HURDAT2, NHC).
-import { canvasScene, bascule, plusOptions } from './ui.js?v=202612140003';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerJauge, categorie, spirale } from './carte.js?v=202612140003';
+import { canvasScene, bascule, plusOptions } from './ui.js?v=202612140023';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerJauge, categorie, spirale } from './carte.js?v=202612140023';
 
 const REG = { lon0: -88, lon1: -12, lat0: 8, lat1: 46 };
 
-export function sceneFlorence({ zone, outils, extra, T, D, el }) {
+export function sceneFlorence({ zone, outils, pied, T, D, el }) {
   const LW = 1000, LH = Math.round(hauteurPour(REG, 1000));
   const P = projection(REG, 0, 0, LW, LH);
   const pts = D.florence.points;
@@ -36,7 +36,7 @@ export function sceneFlorence({ zone, outils, extra, T, D, el }) {
     g.addEventListener('click', () => g.remove());
     document.body.append(g);
   });
-  extra.append(vignette, el('p', { style: 'font-size:.85rem;color:#5b6b78;margin:4px 0' }, 'Trajet et vents : HURDAT2, Centre national des ouragans (NHC, NOAA).'));
+  pied.append(vignette, el('p', { style: 'font-size:.85rem;color:#5b6b78;margin:4px 0' }, 'Trajet et vents : HURDAT2, Centre national des ouragans (NHC, NOAA).'));
 
   const sc = canvasScene(zone, LW, LH, null);
   const ctx = sc.ctx;

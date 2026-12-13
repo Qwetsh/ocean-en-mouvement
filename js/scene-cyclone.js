@@ -10,8 +10,8 @@
 // - trajet simplifié : vers l'ouest sous les tropiques, puis vers le nord-est.
 // Bonus réchauffement : la mer est réchauffée partout de « delta » et le seuil monte d'autant ;
 // la force maximale augmente d'environ 2,5 % par degré (pas le nombre de naissances).
-import { canvasScene, curseur, bascule, nombreFR, plusOptions } from './ui.js?v=202612140003';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstMer, creerTestTerre, categorie, spirale } from './carte.js?v=202612140003';
+import { canvasScene, curseur, bascule, nombreFR, plusOptions } from './ui.js?v=202612140023';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstMer, creerTestTerre, categorie, spirale } from './carte.js?v=202612140023';
 
 const REG = { lon0: -100, lon1: 20, lat0: -25, lat1: 60 };
 
@@ -23,7 +23,10 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
   let delta = 0, vitesseSim = 12;   // heures simulées par seconde
   let cyc = null;                    // cyclone en cours
   const anciens = [];                // trajets précédents
-  const journal = el('div', { class: 'journal' });
+  const journal = el('tbody');
+  const tableau = el('table', { class: 'journal' },
+    el('thead', null, el('tr', null, el('th', null, 'Lieu'), el('th', null, 'Eau'), el('th', null, 'Force max.'), el('th', null, 'Devient'))), journal);
+  tableau.hidden = true;
 
   const surTerre = creerTestTerre(D.terres);
   const eau = (lon, lat) => surTerre(lon, lat) ? null : sstMer(grille, lon, lat, delta);
@@ -53,7 +56,7 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
   opt.boite.append(el('span', { class: 'etiquette' }, 'Vitesse'),
     bascule(el, [[12, 'x 1'], [36, 'x 3']], 12, v => { vitesseSim = v; }));
   const btnEffacer = el('button', { class: 'btn' }, 'Effacer les trajets');
-  btnEffacer.addEventListener('click', () => { anciens.length = 0; cyc = null; journal.innerHTML = ''; });
+  btnEffacer.addEventListener('click', () => { anciens.length = 0; cyc = null; journal.innerHTML = ''; tableau.hidden = true; });
   opt.boite.append(btnEffacer);
   outils.append(opt.bouton, opt.boite);
 
@@ -67,7 +70,8 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     if (txt === etatTexte && etat.className === cls) return;
     etatTexte = txt; etat.textContent = txt; etat.className = cls;
   }
-  extra.append(etat, el('h3', { style: 'margin:8px 0 2px;font-size:1rem;color:#0b3954' }, 'Tes essais'), journal);
+  const sansEssai = el('p', { class: 'sans-essai' }, 'Aucun essai pour l\'instant.');
+  extra.append(etat, el('h3', { class: 'titre-essais' }, 'Tes essais'), sansEssai, tableau);
 
   function poser(lon, lat, nomLieu) {
     if (cyc && !cyc.fini) finir(cyc, 'interrompu');
@@ -95,12 +99,13 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     // une ligne par essai : le lieu, l'eau (ou « sur terre »), la force maximale, ce que devient la perturbation
     const coord = Math.abs(d.lat).toFixed(0) + '° ' + (d.lat >= 0 ? 'N' : 'S') + ', ' + Math.abs(d.lon).toFixed(0) + '° ' + (d.lon >= 0 ? 'E' : 'O');
     const lieu = c.nomLieu ? c.nomLieu : coord;
-    const eau = d.t == null ? 'sur terre' : 'eau à ' + nombreFR(d.t) + ' °C';
-    const res = c.raison ? 'ne grandit pas, disparaît' : 'au plus fort : ' + categorie(c.Vmax).nom.toLowerCase();
-    const ligne = el('div', { class: 'essai' });
-    ligne.innerHTML = '<strong>' + lieu + '</strong> : ' + eau + (delta ? ' (réchauffement + ' + nombreFR(delta, 1) + ' °C)' : '') +
-      ', force maximale <strong>' + Math.round(c.Vmax) + ' km/h</strong>, ' + res + '.';
+    const eau = d.t == null ? 'sur terre' : nombreFR(d.t) + ' °C' + (delta ? ' (+ ' + nombreFR(delta, 1) + ')' : '');
+    const cat = categorie(c.Vmax);
+    const res = c.raison ? 'ne grandit pas, disparaît' : cat.n >= 1 ? 'cyclone de catégorie ' + cat.n : cat.nom.toLowerCase();
+    const ligne = el('tr', null, el('td', null, el('strong', null, lieu)), el('td', null, eau),
+      el('td', null, el('strong', null, Math.round(c.Vmax) + ' km/h')), el('td', null, res));
     journal.prepend(ligne);
+    tableau.hidden = false; sansEssai.hidden = true;
   }
 
   // une heure de vie
@@ -183,7 +188,10 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
       ctx.save(); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
       ctx.beginPath(); ctx.arc(x, y, 17, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       ctx.font = '700 21px Segoe UI, sans-serif'; ctx.textAlign = 'left';
-      ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.strokeText(l.nom, x + 22, y + 7); ctx.fillStyle = '#111'; ctx.fillText(l.nom, x + 22, y + 7);
+      // Bretagne : nom sous le cercle, pour ne toucher ni Metz ni la bulle
+      const dessous = l.nom === 'Bretagne', lx = dessous ? x : x + 22, ly = dessous ? y + 40 : y + 7;
+      ctx.textAlign = dessous ? 'center' : 'left';
+      ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.strokeText(l.nom, lx, ly); ctx.fillStyle = '#111'; ctx.fillText(l.nom, lx, ly);
       ctx.restore();
     }
     for (const c of anciens) dessinerTrace(c, false);
@@ -201,22 +209,24 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     const V = cyc ? (cyc.fini ? cyc.Vmax : cyc.V) : null;
     dessinerJauge(ctx, 118, 132, 92, V, cyc && cyc.fini ? 'Force maximale atteinte' : 'Force du vent');
     if (cyc) {
-      ctx.save(); ctx.font = '15px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+      ctx.save(); ctx.font = '18px Segoe UI, sans-serif'; ctx.textAlign = 'left';
       // bulle : des données, jamais de cause
-      const ici = cyc.surTerre ? 'sur terre' : 'eau à ' + nombreFR(eau(cyc.lon, cyc.lat) != null ? eau(cyc.lon, cyc.lat) : (cyc.tEau || 0)) + ' °C';
+      // une perturbation qui ne grandit pas : l'eau du lieu choisi (comme dans « Tes essais ») ; sinon l'eau sous le cyclone
+      const tIci = cyc.raison ? cyc.tEau : eau(cyc.lon, cyc.lat);
+      const ici = (cyc.raison ? cyc.tEau == null : cyc.surTerre) ? 'sur terre' : 'eau à ' + nombreFR(tIci != null ? tIci : 0) + ' °C';
       const msg = cyc.fini ? cyc.message : 'Jour ' + (1 + Math.floor(cyc.heures / 24)) + ' · ' + ici + ' · ' + cyc.message.charAt(0).toLowerCase() + cyc.message.slice(1).replace(/\.$/, '');
-      const lignes = couper(msg, 410);
+      const lignes = couper(msg, 460);
       const w = Math.max(...lignes.map(l => ctx.measureText(l).width)) + 24;
       ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.strokeStyle = cyc.raison ? '#7a1f1f' : '#2a8a4a'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.roundRect(254, 74, w, 12 + 20 * lignes.length, 8); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(254, 74, w, 12 + 24 * lignes.length, 8); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#1b2a35';
-      lignes.forEach((l, i) => ctx.fillText(l, 266, 93 + 20 * i));
+      lignes.forEach((l, i) => ctx.fillText(l, 266, 96 + 24 * i));
       ctx.restore();
     } else {
-      ctx.save(); ctx.font = '600 16px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+      ctx.save(); ctx.font = '600 18px Segoe UI, sans-serif'; ctx.textAlign = 'left';
       const txt = T('cyclones.etat.attente');
-      ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(254, 74, ctx.measureText(txt).width + 20, 30);
-      ctx.fillStyle = '#0b3954'; ctx.fillText(txt, 264, 94);
+      ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(254, 74, ctx.measureText(txt).width + 20, 32);
+      ctx.fillStyle = '#0b3954'; ctx.fillText(txt, 264, 96);
       ctx.restore();
     }
   }

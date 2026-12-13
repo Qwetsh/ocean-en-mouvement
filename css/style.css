@@ -50,14 +50,14 @@ button { cursor: pointer; touch-action: manipulation; }
 .outils { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; background: #fff; border: 1px solid var(--bord); border-radius: var(--rayon); padding: 8px 12px; }
 .zone-dessin { flex: 1; position: relative; min-height: 200px; }
 .zone-dessin canvas { position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; touch-action: none; display: block; }
-.panneau { width: 30vw; min-width: 300px; max-width: 430px; width: clamp(300px, 30vw, 430px); background: #fff; border-left: 1px solid var(--bord); display: flex; flex-direction: column; min-height: 0; }
+.panneau { width: 34vw; min-width: 300px; max-width: 470px; width: clamp(300px, 34vw, 470px); background: #fff; border-left: 1px solid var(--bord); display: flex; flex-direction: column; min-height: 0; }
 .panneau .defile { flex: 1; overflow: auto; padding: 14px 18px; }
 .panneau h2 { margin: 0 0 8px; font-size: 1.25rem; color: var(--bleu-nuit); }
 .consigne-etape { background: var(--bleu-clair); border-left: 4px solid var(--bleu); padding: 8px 12px; border-radius: 6px; margin: 0 0 12px; line-height: 1.4; }
 .questions { border: 2px solid var(--accent); border-radius: var(--rayon); padding: 6px 12px 8px; margin-bottom: 12px; }
 .questions h3 { margin: 4px 0 4px; font-size: 1.05rem; color: var(--accent); }
 .questions .texte-question p { font-size: 1.05rem; }
-.questions p.case { font-weight: 700; color: #0b3954; margin: 8px 0 4px; }
+.questions p.case-feuille { font-weight: 700; color: #0b3954; margin: 8px 0 4px; }
 .questions p { margin: 6px 0; line-height: 1.4; }
 .bonus { background: #fff6e8; border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
 details.bonus-replie, details.aide { margin: 8px 0; }
@@ -131,7 +131,7 @@ input[type=range] { width: 150px; height: 32px; accent-color: var(--bleu); }
   body { overflow: auto; }
   #app { height: auto; min-height: 100vh; }
   .contenu { flex-direction: column; }
-  .panneau { width: auto; border-left: 0; border-top: 1px solid var(--bord); order: -1; }
+  .panneau { width: auto; max-width: none; min-width: 0; border-left: 0; border-top: 1px solid var(--bord); order: -1; }
   .zone-dessin { min-height: 56vh; }
   /* les boutons pour avancer restent collés en bas de l'écran */
   #app { padding-bottom: 70px; }
@@ -139,3 +139,37 @@ input[type=range] { width: 150px; height: 32px; accent-color: var(--bleu); }
 }
 
 .note-lent { background: #fff4e5; border-left: 4px solid #c55a11; padding: 8px 10px; border-radius: 6px; font-size: .92rem; color: #5a3a14; }
+
+/* panneau resserré : à 1366 x 650 (PC de la salle), tout ce qui sert à répondre tient sans défiler */
+.panneau .defile { padding: 10px 14px; }
+.panneau h2 { font-size: 1.12rem; margin: 0 0 4px; }
+.intro-etape { margin: 0 0 6px; font-size: .95rem; line-height: 1.3; }
+.consigne-etape { padding: 5px 10px; margin: 0 0 8px; line-height: 1.3; }
+.consigne-etape p { margin: 3px 0; }
+.questions { padding: 4px 10px 6px; margin-bottom: 8px; }
+.questions h3 { margin: 2px 0; }
+.questions .texte-question p { margin: 3px 0; line-height: 1.32; font-size: 1rem; }
+.questions p.case-feuille { margin: 4px 0 2px; }
+.questions .asavoir { font-size: .93rem; }
+.consigne-etape { font-size: .96rem; }
+.questions .asavoir { padding: 4px 8px; margin: 6px 0 2px; line-height: 1.3; }
+.questions .info { padding: 1px 8px; margin: 6px 0 2px; }
+.questions .info p { margin: 4px 0; line-height: 1.3; }
+details.aide { margin: 6px 0 2px; }
+details.aide > summary { padding: 4px 10px; }
+.fin-mission { padding: 2px 10px; margin: 0 0 8px; line-height: 1.25; font-size: .9rem; }
+.fin-mission p { margin: 2px 0; }
+.etat-cyclone { font-size: 1.05rem; margin: 2px 0 2px; padding: 5px 10px; }
+.titre-essais { margin: 6px 0 2px; font-size: 1rem; color: #0b3954; }
+.sans-essai { margin: 2px 0; color: #5b6b78; font-size: .92rem; }
+table.journal { width: 100%; border-collapse: collapse; font-size: .9rem; line-height: 1.25; }
+table.journal th { text-align: left; font-weight: 600; color: #3a4650; border-bottom: 2px solid #b9d3e6; padding: 2px 4px; font-size: .82rem; }
+table.journal td { border-bottom: 1px solid #d3dde5; padding: 3px 4px; vertical-align: top; }
+.pied { margin-top: 8px; }
+.pied .photo-vignette { max-width: 220px; }
+.nav-etapes { padding: 8px 14px; }
+.nav-etapes button { min-height: 44px; }
+/* étapes « faire naître » : la carte est limitée par la hauteur, le panneau peut s'élargir sans rien lui ôter */
+@media (min-width: 901px) { .etape-cyclones-2 .panneau, .etape-cyclones-4 .panneau { width: 38vw; max-width: 540px; } }
+.barre { padding-top: 5px; padding-bottom: 5px; }
+table.journal td { padding: 2px 4px; }

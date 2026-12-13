@@ -1,6 +1,6 @@
 // Étape 1 des Cyclones : la carte du monde des températures de l'eau.
-import { canvasScene, bascule, caseACocher, nombreFR } from './ui.js?v=202612140003';
-import { projection, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerSeuil, sstMer, creerTestTerre } from './carte.js?v=202612140003';
+import { canvasScene, bascule, caseACocher, nombreFR } from './ui.js?v=202612140023';
+import { projection, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerSeuil, sstMer, creerTestTerre } from './carte.js?v=202612140023';
 
 const REG = { lon0: -180, lon1: 180, lat0: -62, lat1: 66 };
 
@@ -28,7 +28,7 @@ export function sceneOceans({ zone, outils, T, D, el }) {
       // noms des océans, placés hors de l'eau à plus de 26 °C (septembre comme février)
       c.save(); c.font = 'italic 700 17px Segoe UI, sans-serif'; c.textAlign = 'center';
       c.lineWidth = 4; c.strokeStyle = 'rgba(255,255,255,.85)'; c.fillStyle = '#0b3954';
-      for (const [nom, lo, la] of [['Océan Pacifique', -150, 42], ['Océan Atlantique', -38, 40], ['Océan Indien', 80, -38]]) {
+      for (const [nom, lo, la] of [['Océan Pacifique', -138, 46], ['Océan Atlantique', -22, -42], ['Océan Indien', 80, -40]]) {
         c.strokeText(nom, P.px(lo), P.py(la)); c.fillText(nom, P.px(lo), P.py(la));
       }
       c.restore();
