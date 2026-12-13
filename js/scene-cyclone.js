@@ -10,10 +10,10 @@
 // - trajet simplifié : vers l'ouest sous les tropiques, puis vers le nord-est.
 // Bonus réchauffement : la mer est réchauffée partout de « delta » et le seuil monte d'autant ;
 // seule la force maximale augmente (pas le nombre de naissances).
-import { canvasScene, curseur, bascule, nombreFR } from './ui.js?v=202612131639';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstEn, categorie, spirale } from './carte.js?v=202612131639';
+import { canvasScene, curseur, bascule, nombreFR } from './ui.js?v=202612131642';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstEn, categorie, spirale } from './carte.js?v=202612131642';
 
-const REG = { lon0: -100, lon1: 20, lat0: -12, lat1: 56 };
+const REG = { lon0: -100, lon1: 20, lat0: -12, lat1: 60 };
 
 export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
   const LW = 1000, LH = Math.round(hauteurPour(REG, 1000));
@@ -182,24 +182,24 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
         spirale(ctx, P.px(cyc.lon), P.py(cyc.lat), 10 + cyc.V / 10, col, tourne ? -tms / 300 : 0);
       }
     }
-    dessinerLegendeSST(ctx, 20, 26, 260, "Eau en septembre" + (delta ? ' + ' + nombreFR(delta, 1) + ' °C' : '') + ' (NOAA)');
+    dessinerLegendeSST(ctx, 262, 26, 260, "Eau en septembre" + (delta ? ' + ' + nombreFR(delta, 1) + ' °C' : '') + ' (NOAA)');
     // cadran et message, en haut à droite
     const V = cyc ? (cyc.fini ? cyc.Vmax : cyc.V) : null;
-    dessinerJauge(ctx, LW - 120, 132, 92, V, cyc && cyc.fini ? 'Force maximale atteinte' : 'Force du vent');
+    dessinerJauge(ctx, 118, 132, 92, V, cyc && cyc.fini ? 'Force maximale atteinte' : 'Force du vent');
     if (cyc) {
       ctx.save(); ctx.font = '15px Segoe UI, sans-serif'; ctx.textAlign = 'left';
       const msg = (cyc.fini ? '' : 'Jour ' + (1 + Math.floor(cyc.heures / 24)) + ' : ') + cyc.message;
       const lignes = couper(msg, 410);
       const w = Math.max(...lignes.map(l => ctx.measureText(l).width)) + 24;
       ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.strokeStyle = cyc.raison ? '#7a1f1f' : '#2a8a4a'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.roundRect(330, 10, w, 12 + 20 * lignes.length, 8); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(254, 74, w, 12 + 20 * lignes.length, 8); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#1b2a35';
-      lignes.forEach((l, i) => ctx.fillText(l, 342, 29 + 20 * i));
+      lignes.forEach((l, i) => ctx.fillText(l, 266, 93 + 20 * i));
       ctx.restore();
     } else {
       ctx.save(); ctx.font = '600 16px Segoe UI, sans-serif'; ctx.textAlign = 'left';
-      ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(330, 10, 380, 30);
-      ctx.fillStyle = '#0b3954'; ctx.fillText('Touche la carte pour poser une perturbation.', 340, 30);
+      ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(254, 74, 380, 30);
+      ctx.fillStyle = '#0b3954'; ctx.fillText('Touche la carte pour poser une perturbation.', 264, 94);
       ctx.restore();
     }
   }

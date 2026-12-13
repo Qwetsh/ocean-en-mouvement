@@ -1,6 +1,6 @@
 // Étape 4 des Courants : l'hiver à Brest et à Québec.
-import { canvasScene, caseACocher, nombreFR } from './ui.js?v=202612131639';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612131639';
+import { canvasScene, caseACocher, nombreFR } from './ui.js?v=202612131642';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612131642';
 
 const REG = { lon0: -95, lon1: 15, lat0: 22, lat1: 68 };
 const GULF = [[-80.5, 25], [-79.6, 30], [-76, 34.5], [-71, 37.8], [-62, 40], [-50, 42], [-40, 45], [-30, 48.5], [-20, 51.5], [-12, 54.5]];
@@ -59,11 +59,12 @@ export function sceneBrest({ zone, outils, extra, T, D, el }) {
     const v = V[id];
     const x = P.px(v.lon), y = P.py(v.lat);
     const w = 300, h = 112;
-    let bx = id === 'brest' ? x - w - 40 : x + 40, by = y - h - 60;
+    // Brest : carte au-dessus, à gauche ; Québec : carte en dessous, à droite (elles ne se chevauchent pas)
+    let bx = id === 'brest' ? x - w - 40 : x + 30, by = id === 'brest' ? y - h - 60 : y + 36;
     if (by < 84) by = 84;
     ctx.save();
     ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.strokeStyle = '#0b3954'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(id === 'brest' ? bx + w : bx, by + h * 0.7); ctx.lineTo(x, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(id === 'brest' ? bx + w : bx + 20, id === 'brest' ? by + h * 0.7 : by); ctx.lineTo(x, y); ctx.stroke();
     ctx.beginPath(); ctx.roundRect(bx, by, w, h, 10); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#0b3954'; ctx.font = '700 19px Segoe UI, sans-serif'; ctx.textAlign = 'left';
     ctx.fillText(v.nom, bx + 12, by + 25);

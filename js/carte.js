@@ -1,5 +1,5 @@
 // Cartes : projection, température de l'eau (NOAA OI SST), terres (Natural Earth), quadrillage.
-import { couleurSST } from './ui.js?v=202612131639';
+import { couleurSST } from './ui.js?v=202612131642';
 
 // Projection équirectangulaire d'une région dans un rectangle (x, y, w, h) du repère de la scène.
 export function projection(reg, x, y, w, h) {
@@ -87,11 +87,11 @@ export function dessinerSeuil(ctx, P, grille, seuil, delta = 0) {
   ctx.restore();
 }
 
-export function dessinerTerres(ctx, P, terres, couleur = '#e9e0c9') {
+export function dessinerTerres(ctx, P, terres, couleur = '#c3c6bb') {
   const { lon0, lon1, lat0, lat1 } = P.reg;
   ctx.save();
   ctx.beginPath(); ctx.rect(P.x, P.y, P.w, P.h); ctx.clip();
-  ctx.fillStyle = couleur; ctx.strokeStyle = '#7d7462'; ctx.lineWidth = 0.8;
+  ctx.fillStyle = couleur; ctx.strokeStyle = '#5f553f'; ctx.lineWidth = 1;
   ctx.beginPath();
   for (const r of terres) {
     // boîte englobante rapide
