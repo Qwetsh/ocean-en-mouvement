@@ -230,6 +230,7 @@ Quand les océans se réchauffent, le seuil de naissance monte aussi : l'air des
 [cyclones.4.simplifie]
 - Le réchauffement est ajouté partout de la même façon. En réalité, il est plus fort à certains endroits.
 - Le seuil de naissance monte avec la température des tropiques : c'est pour cela que la simulation ne fait pas naître plus de cyclones.
+- Dans la simulation, chaque degré de plus donne environ 2,5 % de vent en plus. C'est une moyenne des prévisions des scientifiques (environ 5 % pour 2 °C), qui reste incertaine.
 
 # ------------------------------------------------------------------
 # Boutons et étiquettes

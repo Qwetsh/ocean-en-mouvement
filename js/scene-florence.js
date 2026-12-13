@@ -1,6 +1,6 @@
 // Étape 3 des Cyclones : le vrai trajet de l'ouragan Florence (HURDAT2, NHC).
-import { canvasScene, bascule } from './ui.js?v=202612131645';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerJauge, categorie, spirale } from './carte.js?v=202612131645';
+import { canvasScene, bascule } from './ui.js?v=202612131650';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerJauge, categorie, spirale } from './carte.js?v=202612131650';
 
 const REG = { lon0: -88, lon1: -12, lat0: 8, lat1: 46 };
 
@@ -110,9 +110,9 @@ export function sceneFlorence({ zone, outils, extra, T, D, el }) {
     // point d'arrivée sur la côte
     const pc = pts[iCote];
     ctx.save(); ctx.fillStyle = '#7a1f1f'; ctx.beginPath(); ctx.arc(P.px(pc.lon), P.py(pc.lat), 5, 0, 7); ctx.fill();
-    ctx.font = '600 13px Segoe UI, sans-serif'; ctx.textAlign = 'right'; ctx.lineWidth = 3; ctx.strokeStyle = '#fff';
-    ctx.strokeText('arrivée sur la côte, 14/09', P.px(pc.lon) - 8, P.py(pc.lat) + 18);
-    ctx.fillText('arrivée sur la côte, 14/09', P.px(pc.lon) - 8, P.py(pc.lat) + 18);
+    ctx.font = '600 13px Segoe UI, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = '#fff';
+    ctx.strokeText('arrivée sur la côte, 14/09', P.px(pc.lon) + 9, P.py(pc.lat) - 9);
+    ctx.fillText('arrivée sur la côte, 14/09', P.px(pc.lon) + 9, P.py(pc.lat) - 9);
     ctx.restore();
     const c = interp(pos);
     spirale(ctx, P.px(c.lon), P.py(c.lat), 10 + c.kmh / 9, categorie(c.kmh).couleur, -t / 300);

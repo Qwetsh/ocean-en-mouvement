@@ -111,6 +111,14 @@ fabriqués dans `outils/`.
     moyenne).
   https://www.ipcc.ch/report/ar6/wg1/downloads/report/IPCC_AR6_WGI_SPM.pdf
   https://www.ipcc.ch/report/ar6/wg1/downloads/report/IPCC_AR6_WGI_Chapter11.pdf
+- **Force des cyclones avec le réchauffement (bonus)** : Knutson et al. (2020), « Tropical Cyclones
+  and Climate Change Assessment: Part II », *Bulletin of the American Meteorological Society*
+  101(3), E303-E322 : vent maximal des cyclones en hausse d'environ 5 % (de 1 à 10 % selon les
+  études) pour 2 °C de réchauffement, part des catégories 4 et 5 en hausse d'environ 13 %.
+  La simulation applique donc environ 2,5 % de vent en plus par degré, en plus de la hausse du
+  seuil. Chiffres lus dans le résumé de l'article et sur climate.gov, article complet non relu.
+  https://dspace.mit.edu/handle/1721.1/124705
+  https://www.climate.gov/news-features/understanding-climate/climate-change-probably-increasing-intensity-tropical-cyclones
 
 ## Le bac virtuel
 

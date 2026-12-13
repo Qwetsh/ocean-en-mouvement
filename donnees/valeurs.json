@@ -30,6 +30,7 @@
     "latMin": 5,
     "mpi": { "A": 28.2, "B": 55.8, "C": 0.1813, "T0": 30.0, "unite": "m/s", "source": "DeMaria et Kaplan (1994)" },
     "terre": { "Vb_kt": 26.7, "alpha_h": 0.095, "R": 0.9, "source": "Kaplan et DeMaria (1995)" },
+    "rechauffement": { "parDegre": 0.025, "source": "Knutson et al. (2020), BAMS 101(3) : vent maximal + 5 % (de 1 à 10 %) pour 2 °C de réchauffement" },
     "categories_kmh": [63, 119, 154, 178, 209, 252]
   }
 }

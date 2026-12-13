@@ -9,9 +9,9 @@
 //   formule de Kaplan et DeMaria (1995) ;
 // - trajet simplifié : vers l'ouest sous les tropiques, puis vers le nord-est.
 // Bonus réchauffement : la mer est réchauffée partout de « delta » et le seuil monte d'autant ;
-// seule la force maximale augmente (pas le nombre de naissances).
-import { canvasScene, curseur, bascule, nombreFR } from './ui.js?v=202612131645';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstMer, creerTestTerre, categorie, spirale } from './carte.js?v=202612131645';
+// la force maximale augmente d'environ 2,5 % par degré (pas le nombre de naissances).
+import { canvasScene, curseur, bascule, nombreFR } from './ui.js?v=202612131650';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstMer, creerTestTerre, categorie, spirale } from './carte.js?v=202612131650';
 
 const REG = { lon0: -100, lon1: 20, lat0: -12, lat1: 60 };
 
@@ -28,7 +28,9 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
   const surTerre = creerTestTerre(D.terres);
   const eau = (lon, lat) => surTerre(lon, lat) ? null : sstMer(grille, lon, lat, delta);
   const seuil = () => C.seuil + delta;
-  const kmhMax = (t) => 3.6 * (C.mpi.A + C.mpi.B * Math.exp(C.mpi.C * (t - C.mpi.T0)));
+  // avec le réchauffement, l'air se réchauffe aussi : la force maximale ne suit que l'écart à la normale,
+  // plus environ 2,5 % par degré (Knutson et al. 2020 : environ + 5 % pour 2 °C)
+  const kmhMax = (t) => 3.6 * (C.mpi.A + C.mpi.B * Math.exp(C.mpi.C * (t - delta - C.mpi.T0))) * (1 + C.rechauffement.parDegre * delta);
 
   if (rechauffement) {
     outils.append(curseur(el, { etiquette: 'Réchauffement des océans', min: 0, max: 3, pas: 0.5, valeur: 0,
