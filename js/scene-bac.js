@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131817';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131819';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -499,6 +499,8 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     const M = placesM.find(m => dedans(m) && libreM(m))
       || placesM.map(m => ({ ...m, x0: dansCadre(m.x0, mw), x1: dansCadre(m.x0, mw) + mw })).find(libreM)
       || { ...placesM[0], x0: dansCadre(placesM[0].x0, mw), x1: dansCadre(placesM[0].x0, mw) + mw };
+    // fond clair : la mention reste lisible quand elle passe sur l'eau colorée
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.roundRect(M.x0 - 3, M.y0 - 2, mw + 6, 19, 4); ctx.fill();
     ctx.fillStyle = '#5b6b78';
     ctx.fillText(mention, M.x0, M.y0 + 12);
   }
