@@ -6,7 +6,9 @@
 # - le texte va jusqu'au nom suivant ; une ligne vide fait un nouveau paragraphe ;
 # - une ligne qui commence par « - » fait une puce ; **mot** met le mot en gras ;
 # - ne change pas les noms entre crochets (l'application les cherche).
-# Une consigne tient en deux lignes au plus. Pas d'émoji.
+# Une consigne : 3 ou 4 lignes numérotées au plus, une action par ligne, « clique » (ordinateur). Pas d'émoji.
+# Un texte [....aide.6] s'affiche sous la question 6, dans un bouton « Aide pour le calcul » fermé au départ.
+# Les bonus s'affichent dans un bouton « Bonus (si tu as fini) » fermé au départ.
 
 [accueil.titre]
 Océan en mouvement
@@ -49,15 +51,18 @@ Ce que la simulation simplifie
 Étape 1 : verser de l'eau dans le bac
 
 [courants.1.consigne]
-Le bac contient de l'eau à 20 °C. Règle le gobelet, puis verse-le à gauche du bac. Pour verser ailleurs, touche le bac à l'endroit choisi. Tu peux verser plusieurs gobelets à la suite.
+1. Choisis la température avec le curseur « Gobelet » (le bac contient de l'eau à 20 °C).
+2. Clique sur « Verser le gobelet ».
+3. Regarde où va l'eau colorée.
+4. Pour verser ailleurs, clique d'abord sur le bac à l'endroit choisi.
 
 [courants.1.questions]
-1. **Avant de verser** : d'après toi, où ira de l'eau à 40 °C versée dans de l'eau à 20 °C ? Écris ton hypothèse.
+1. **Écris d'abord ton hypothèse, puis verse.** D'après toi, où ira de l'eau à 40 °C versée dans de l'eau à 20 °C ?
 2. Verse de l'eau à 40 °C, puis de l'eau à 5 °C (bouton « Recommencer » entre les deux). Complète le tableau d'observations : où va l'eau chaude ? où va l'eau froide ?
 
 [courants.1.bonus]
 **Bonus 1** : recommence avec de l'eau à 25 °C. Qu'est-ce qui change par rapport à l'eau à 40 °C ? Aide-toi du chronomètre : combien de temps l'eau met-elle pour atteindre l'autre bout ?
-**Bonus 2** : coche « eau salée » et verse de l'eau à 10 °C. Compare avec de l'eau à 10 °C sans sel. Que fait le sel ?
+**Bonus 2** : ouvre « Plus d'options », coche « Eau salée » et verse de l'eau à 10 °C. Compare avec de l'eau à 10 °C sans sel. Que fait le sel ?
 
 [courants.1.simplifie]
 - Le bac est vu de côté, comme une tranche : le calcul est fait en deux dimensions.
@@ -73,7 +78,10 @@ Le bac contient de l'eau à 20 °C. Règle le gobelet, puis verse-le à gauche d
 Étape 2 : la cloison qu'on retire
 
 [courants.2.consigne]
-Une cloison sépare de l'eau chaude (à gauche) et de l'eau froide (à droite). Retire-la et observe.
+1. Regarde : la cloison sépare l'eau chaude (à gauche) et l'eau froide (à droite).
+2. Clique sur « Retirer la cloison ».
+3. Regarde où vont l'eau chaude et l'eau froide.
+4. Clique sur « Figer l'image » pour faire ton schéma.
 
 [courants.2.questions]
 3. Décris le trajet de l'eau chaude et celui de l'eau froide quand on retire la cloison. Fais un schéma du bac avec des flèches (le bouton « Figer l'image » arrête le temps).
@@ -92,7 +100,9 @@ Une cloison sépare de l'eau chaude (à gauche) et de l'eau froide (à droite). 
 Étape 3 : le vent souffle sur le bac
 
 [courants.3.consigne]
-Allume le ventilateur : il souffle sur l'eau comme le vent sur l'océan. La glace, à droite, joue le rôle d'un pôle.
+1. Pousse le curseur Vent vers la droite : il souffle sur l'eau comme le vent sur l'océan.
+2. Suis les grains : ils montrent le trajet de l'eau.
+3. Regarde ce qui se passe près de la glace, à droite : elle joue le rôle d'un pôle.
 
 [courants.3.questions]
 4. Suis les grains pendant une minute, puis dessine le trajet de l'eau dans le bac.
@@ -117,11 +127,15 @@ Allume le ventilateur : il souffle sur l'eau comme le vent sur l'océan. La glac
 Étape 4 : l'hiver à Brest et à Québec
 
 [courants.4.consigne]
-Touche Brest, puis Québec. Note la température moyenne de l'air en janvier et la latitude de chaque ville.
+1. Clique sur Brest, puis sur Québec.
+2. Note la température moyenne de l'air en janvier et la latitude de chaque ville.
 
 [courants.4.questions]
 6. Calcule l'écart entre la température de janvier à Brest et celle de Québec. Québec est-elle plus au nord ou plus au sud que Brest ? Peut-on expliquer l'écart par la latitude ?
-7. Appuie sur « D'où vient l'air ? ». Explique pourquoi l'hiver est bien plus doux à Brest qu'à Québec. Utilise les mots : vent d'ouest, océan, Gulf Stream.
+7. Clique sur « D'où vient l'air ? ». Explique pourquoi l'hiver est bien plus doux à Brest qu'à Québec. Utilise les mots : vent d'ouest, océan, Gulf Stream.
+
+[courants.4.aide.6]
+De −11,9 °C à 0 °C, il y a 11,9 degrés. De 0 °C à 7,1 °C, il y a 7,1 degrés. Additionne les deux.
 
 [courants.4.air.brest]
 L'air qui arrive à Brest a passé des jours au-dessus de l'océan Atlantique, qui reste tiède en hiver.
@@ -145,7 +159,9 @@ L'air qui arrive à Québec a traversé le continent nord-américain, glacé en 
 Étape 1 : la carte des océans
 
 [cyclones.1.consigne]
-La carte montre la température de l'eau en surface. Touche l'océan pour lire la température.
+1. Choisis le mois : septembre ou février.
+2. Clique sur l'océan pour lire la température de l'eau en surface.
+3. Coche « Entourer l'eau à plus de 26 °C » pour voir où l'eau est la plus chaude.
 
 [cyclones.1.questions]
 1. En septembre (été de l'hémisphère nord), où l'eau dépasse-t-elle 26 °C ? Cite deux régions du monde et donne leur latitude.
@@ -162,7 +178,9 @@ La carte montre la température de l'eau en surface. Touche l'océan pour lire l
 Étape 2 : fais naître un cyclone
 
 [cyclones.2.consigne]
-Touche la carte pour poser une perturbation (un groupe de nuages d'orage), puis regarde ce qu'elle devient.
+1. Clique sur la carte pour poser une perturbation (un groupe de nuages d'orage).
+2. Regarde ce qu'elle devient et lis la phrase en gras à droite.
+3. Recommence sur chacun des quatre lieux entourés.
 
 [cyclones.2.questions]
 3. Essaie les quatre lieux marqués sur la carte. Pour chacun, note la température de l'eau, la force maximale du vent et ce que devient la perturbation.
@@ -193,14 +211,16 @@ L'eau est chaude (plus de {seuil} °C) et loin de l'équateur : la perturbation 
 Étape 3 : l'ouragan Florence (septembre 2018)
 
 [cyclones.3.consigne]
-Rejoue le vrai trajet de l'ouragan Florence, 6 heures par 6 heures. Regarde la force du vent.
+1. Clique sur « Lancer » pour rejouer le vrai trajet de Florence.
+2. Pour avancer de 6 heures en 6 heures, clique sur « ◀ 6 h » ou « 6 h ▶ ».
+3. Lis la force du vent sur le cadran.
 
 [cyclones.3.questions]
-5. Relève la force du vent le 14 septembre, à l'arrivée sur la côte, puis le 16 septembre à 18 h.
+5. Relève la force du vent le 14 septembre à 11 h 15, quand Florence touche la côte, puis le 16 septembre à 18 h.
 6. Calcule la perte de force en deux jours, puis explique-la à l'aide de l'étape 2.
 
 [cyclones.3.bonus]
-**Bonus** : Florence avait déjà faibli en mer, du 11 au 14 septembre. D'après le Centre national des ouragans, c'est probablement parce que sous l'ouragan, la couche d'eau chaude était peu épaisse : ses vents ont fait remonter de l'eau froide des profondeurs (une autre cause, dans le cœur de l'ouragan, a aussi joué). Explique pourquoi cette eau froide a pu l'affaiblir.
+**Bonus** : Florence avait déjà faibli en mer, du 11 au 14 septembre. Ses vents ont sans doute fait remonter de l'eau froide des profondeurs. Explique pourquoi cette eau froide a pu l'affaiblir.
 
 [cyclones.3.asavoir]
 **À savoir** : les plus gros dégâts de Florence sont venus de la pluie, qui a provoqué des inondations record en Caroline du Nord.
@@ -217,11 +237,13 @@ Bonus : plus chaud
 Bonus : des océans plus chauds
 
 [cyclones.4.consigne]
-Réchauffe les océans avec le curseur, puis fais naître des cyclones aux mêmes endroits qu'à l'étape 2.
+1. Pousse le curseur « Réchauffement des océans ».
+2. Clique sur les mêmes lieux qu'à l'étape 2.
+3. Compare la force maximale dans « Tes essais ».
 
 [cyclones.4.questions]
 **Bonus 1** : qu'est-ce qui change quand l'océan est plus chaud ? Compare la force maximale des cyclones.
-**Bonus 2** : lis ce que disent les scientifiques (bouton ci-dessous). De quoi sont-ils sûrs ? De quoi sont-ils moins sûrs ?
+**Bonus 2** : lis ce que disent les scientifiques (bouton bleu en haut, « Ce que disent les scientifiques »). De quoi sont-ils sûrs ? De quoi sont-ils moins sûrs ?
 
 [cyclones.4.giec]
 Les scientifiques du GIEC prévoient qu'avec le réchauffement, **la part des cyclones les plus violents augmente**, avec des vents plus forts et **plus de pluie**.
@@ -235,8 +257,20 @@ Quand les océans se réchauffent, le seuil de naissance monte aussi : l'air des
 - Le seuil de naissance monte avec la température des tropiques : c'est pour cela que la simulation ne fait pas naître plus de cyclones.
 - Dans la simulation, chaque degré de plus donne environ 2,5 % de vent en plus. C'est une moyenne des prévisions des scientifiques (environ 5 % pour 2 °C), qui reste incertaine.
 
+[bouton.options]
+Plus d'options
+
+[bouton.moins]
+Moins d'options
+
+[bouton.bonus]
+Bonus (si tu as fini)
+
+[bouton.aide]
+Aide pour le calcul
+
 [bac.plein]
-Tu as versé 5 gobelets : le bac est plein. Appuie sur « Recommencer » pour le vider et refaire une expérience.
+Tu as versé 5 gobelets : le bac est plein. Clique sur « Recommencer » pour le vider et refaire une expérience.
 
 [bac.lent]
 Cet ordinateur calcule un peu lentement. Au prochain « Recommencer », le bac passera en version plus simple et plus fluide. Les mesures restent justes : le chronomètre compte le temps du bac.
@@ -279,4 +313,4 @@ D'où vient l'air ?
 Ce que disent les scientifiques
 
 [fige]
-Image figée : fais ton schéma, puis appuie sur « Reprendre ».
+Image figée : fais ton schéma, puis clique sur « Reprendre ».

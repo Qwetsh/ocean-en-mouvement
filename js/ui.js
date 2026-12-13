@@ -45,6 +45,21 @@ export function canvasScene(zone, LW, LH, dessiner) {
   };
 }
 
+// Bouton « Plus d'options » : les commandes dont les questions obligatoires n'ont pas besoin
+// vont dans options.boite, fermée au départ. options.bouton se place dans la barre d'outils.
+export function plusOptions(el, T) {
+  const boite = el('div', { class: 'options' });
+  boite.hidden = true;
+  const bouton = el('button', { class: 'btn options-btn', type: 'button', 'aria-expanded': 'false' }, T('bouton.options'));
+  bouton.addEventListener('click', () => {
+    boite.hidden = !boite.hidden;
+    bouton.textContent = boite.hidden ? T('bouton.options') : T('bouton.moins');
+    bouton.setAttribute('aria-expanded', String(!boite.hidden));
+    bouton.classList.toggle('actif', !boite.hidden);
+  });
+  return { bouton, boite };
+}
+
 export function curseur(el, { etiquette, min, max, pas, valeur, format, onchange }) {
   const sortie = el('span', { class: 'valeur' });
   const input = el('input', { type: 'range', min, max, step: pas, value: valeur });

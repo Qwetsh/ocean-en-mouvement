@@ -58,6 +58,18 @@ button { cursor: pointer; touch-action: manipulation; }
 .questions h3 { margin: 4px 0 4px; font-size: .95rem; color: var(--accent); text-transform: uppercase; letter-spacing: .4px; }
 .questions p { margin: 6px 0; line-height: 1.4; }
 .bonus { background: #fff6e8; border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
+details.bonus-replie, details.aide { margin: 8px 0; }
+details.bonus-replie > summary, details.aide > summary { cursor: pointer; display: inline-block; padding: 6px 12px; border-radius: 8px; font-weight: 700; list-style: none; }
+details.bonus-replie > summary { background: #fff6e8; color: #8a4b0f; border: 1px solid #f0c98f; }
+details.aide > summary { background: #eaf3fa; color: #0b3954; border: 1px solid #b9d3e6; }
+details.bonus-replie > summary::-webkit-details-marker, details.aide > summary::-webkit-details-marker { display: none; }
+details.aide > div { background: #eaf3fa; border-radius: 8px; padding: 4px 10px; margin-top: 6px; }
+.outils .options { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding-top: 8px; border-top: 1px dashed var(--bord); }
+.outils .options[hidden] { display: none; }
+.etat-cyclone { font-size: 1.15rem; font-weight: 700; line-height: 1.35; margin: 10px 0 4px; padding: 8px 12px; border-left: 5px solid #2a8a4a; background: #eef7f0; border-radius: 6px; color: #1b2a35; }
+.etat-cyclone.non { border-left-color: #7a1f1f; background: #fbeeee; }
+.etat-cyclone.attente { border-left-color: #0b3954; background: #eaf3fa; font-weight: 600; }
+.journal .coord { color: #5b6b78; font-size: .85rem; }
 .asavoir { background: #eef7f0; border-left: 4px solid var(--vert); padding: 6px 10px; border-radius: 6px; margin: 8px 0 12px; line-height: 1.4; }
 details.simplifie { margin: 8px 0; color: var(--gris); font-size: .93rem; }
 details.simplifie summary { cursor: pointer; padding: 6px 0; font-weight: 600; }

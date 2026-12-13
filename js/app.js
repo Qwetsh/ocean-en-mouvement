@@ -1,10 +1,10 @@
 // Application « Océan en mouvement » : chargement, accueil, missions et étapes.
-import { lireTextes, enHTML } from './textes.js?v=202612131819';
-import { sceneBac } from './scene-bac.js?v=202612131819';
-import { sceneBrest } from './scene-brest.js?v=202612131819';
-import { sceneOceans } from './scene-oceans.js?v=202612131819';
-import { sceneCyclone } from './scene-cyclone.js?v=202612131819';
-import { sceneFlorence } from './scene-florence.js?v=202612131819';
+import { lireTextes, enHTML } from './textes.js?v=202612132302';
+import { sceneBac } from './scene-bac.js?v=202612132302';
+import { sceneBrest } from './scene-brest.js?v=202612132302';
+import { sceneOceans } from './scene-oceans.js?v=202612132302';
+import { sceneCyclone } from './scene-cyclone.js?v=202612132302';
+import { sceneFlorence } from './scene-florence.js?v=202612132302';
 
 const app = document.getElementById('app');
 
@@ -28,19 +28,19 @@ async function charger() {
   const txt = (u) => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.text(); });
   const bin = (u) => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }).then(b => new Uint8Array(b));
   const [textes, valeurs, terres, florence, m01, m02, m08, m09, moteur, worker] = await Promise.all([
-    txt('contenu/textes.txt?v=202612131819').then(lireTextes),
-    txt('donnees/valeurs.json?v=202612131819').then(JSON.parse),
-    txt('donnees/terres.json?v=202612131819').then(JSON.parse),
-    txt('donnees/florence.json?v=202612131819').then(JSON.parse),
-    bin('donnees/sst_m01.bin?v=202612131819'), bin('donnees/sst_m02.bin?v=202612131819'), bin('donnees/sst_m08.bin?v=202612131819'), bin('donnees/sst_m09.bin?v=202612131819'),
-    txt('js/bac-moteur.js?v=202612131819'), txt('js/bac-worker.js?v=202612131819'),
+    txt('contenu/textes.txt?v=202612132302').then(lireTextes),
+    txt('donnees/valeurs.json?v=202612132302').then(JSON.parse),
+    txt('donnees/terres.json?v=202612132302').then(JSON.parse),
+    txt('donnees/florence.json?v=202612132302').then(JSON.parse),
+    bin('donnees/sst_m01.bin?v=202612132302'), bin('donnees/sst_m02.bin?v=202612132302'), bin('donnees/sst_m08.bin?v=202612132302'), bin('donnees/sst_m09.bin?v=202612132302'),
+    txt('js/bac-moteur.js?v=202612132302'), txt('js/bac-worker.js?v=202612132302'),
   ]);
   // le fil de calcul du bac est fabriqué ici, sans nouveau téléchargement
   const code = moteur + '\n' + worker.replace(/importScripts\([^)]*\);?/, '');
   const workerURL = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
   // photo de Florence : chargée d'avance
   const photo = new Image();
-  photo.src = 'images/florence-iss.jpg?v=202612131819';
+  photo.src = 'images/florence-iss.jpg?v=202612132302';
   await new Promise(res => { photo.onload = photo.onerror = res; });
   // bandeau de terres pré-calculé (boîtes englobantes) pour les tests « sur terre »
   return { textes, valeurs, terres, florence, sst: { 1: m01, 2: m02, 8: m08, 9: m09 }, workerURL, photo };
@@ -149,7 +149,18 @@ function mission(id, num) {
   defile.append(el('div', { class: 'consigne-etape', html: enHTML(T(et.cle + '.consigne')) }));
   const q = el('div', { class: 'questions' }, el('h3', null, T('noter')));
   q.insertAdjacentHTML('beforeend', enHTML(T(et.cle + '.questions')));
-  if (D.textes[et.cle + '.bonus']) q.append(el('div', { class: 'bonus', html: enHTML(T(et.cle + '.bonus')) }));
+  // aide repliée sous une question : texte [<étape>.aide.<numéro>]
+  for (const k of Object.keys(D.textes)) {
+    const m = k.match(/^(.+)\.aide\.(\d+)$/);
+    if (!m || m[1] !== et.cle) continue;
+    const p = [...q.querySelectorAll('p')].find(x => x.textContent.trim().startsWith(m[2] + '.'));
+    const aide = el('details', { class: 'aide' }, el('summary', null, T('bouton.aide')), el('div', { html: enHTML(T(k)) }));
+    if (p) p.after(aide); else q.append(aide);
+  }
+  // bonus replié : on ne montre d'abord que les questions obligatoires
+  if (D.textes[et.cle + '.bonus']) {
+    q.append(el('details', { class: 'bonus-replie' }, el('summary', null, T('bouton.bonus')), el('div', { class: 'bonus', html: enHTML(T(et.cle + '.bonus')) })));
+  }
   defile.append(q);
   if (D.textes[et.cle + '.asavoir']) defile.append(el('div', { class: 'asavoir', html: enHTML(T(et.cle + '.asavoir')) }));
   const extra = el('div', { class: 'extra' });

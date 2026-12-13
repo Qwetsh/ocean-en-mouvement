@@ -10,8 +10,8 @@
 // - trajet simplifié : vers l'ouest sous les tropiques, puis vers le nord-est.
 // Bonus réchauffement : la mer est réchauffée partout de « delta » et le seuil monte d'autant ;
 // la force maximale augmente d'environ 2,5 % par degré (pas le nombre de naissances).
-import { canvasScene, curseur, bascule, nombreFR } from './ui.js?v=202612131819';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstMer, creerTestTerre, categorie, spirale } from './carte.js?v=202612131819';
+import { canvasScene, curseur, bascule, nombreFR, plusOptions } from './ui.js?v=202612132302';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstMer, creerTestTerre, categorie, spirale } from './carte.js?v=202612132302';
 
 const REG = { lon0: -100, lon1: 20, lat0: -25, lat1: 60 };
 
@@ -49,16 +49,27 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     });
     outils.append(btn);
   }
-  outils.append(el('span', { class: 'etiquette' }, 'Vitesse'),
+  const opt = plusOptions(el, T);
+  opt.boite.append(el('span', { class: 'etiquette' }, 'Vitesse'),
     bascule(el, [[12, 'x 1'], [36, 'x 3']], 12, v => { vitesseSim = v; }));
   const btnEffacer = el('button', { class: 'btn' }, 'Effacer les trajets');
   btnEffacer.addEventListener('click', () => { anciens.length = 0; cyc = null; journal.innerHTML = ''; });
-  outils.append(btnEffacer);
+  opt.boite.append(btnEffacer);
+  outils.append(opt.bouton, opt.boite);
 
-  extra.append(el('h3', { style: 'margin:10px 0 4px;font-size:1rem;color:#0b3954' }, 'Tes essais'), journal);
+  // ce que devient la perturbation, en gros dans le panneau (en plus de la bulle sur la carte)
+  const etat = el('div', { class: 'etat-cyclone attente' }, 'Clique sur la carte pour poser une perturbation.');
+  let etatTexte = '';
+  function majEtat() {
+    const txt = cyc ? (cyc.nomLieu ? cyc.nomLieu + ' : ' : '') + cyc.message : 'Clique sur la carte pour poser une perturbation.';
+    const cls = 'etat-cyclone' + (!cyc ? ' attente' : cyc.raison || (cyc.fini && cyc.message.includes('disparu')) || /faiblit|faibli/.test(cyc.message) ? ' non' : '');
+    if (txt === etatTexte && etat.className === cls) return;
+    etatTexte = txt; etat.textContent = txt; etat.className = cls;
+  }
+  extra.append(etat, el('h3', { style: 'margin:10px 0 4px;font-size:1rem;color:#0b3954' }, 'Tes essais'), journal);
   if (rechauffement) extra.append(el('p', { style: 'font-size:.92rem;color:#3a4650' }, T('cyclones.4.seuil')));
 
-  function poser(lon, lat) {
+  function poser(lon, lat, nomLieu) {
     if (cyc && !cyc.fini) finir(cyc, 'interrompu');
     const t = eau(lon, lat);
     let raison = null;
@@ -68,6 +79,7 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     cyc = {
       lon, lat, V: 45, heures: 0, heuresTerre: 0, surTerre: t == null, raison, depart: { lon, lat, t },
       trace: [[lon, lat, 45]], Vmax: 45, fini: false, message: raison ? raisonTexte(raison) : texte('cyclones.nait'),
+      nomLieu: nomLieu || null,
     };
   }
   function texte(cle) { return T(cle).replace(/\{seuil\}/g, nombreFR(seuil(), seuil() % 1 ? 1 : 0)); }
@@ -85,11 +97,14 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     } else c.message = raisonTexte(c.raison);
     anciens.push(c);
     const d = c.depart;
-    const lieu = Math.abs(d.lat).toFixed(0) + '° ' + (d.lat >= 0 ? 'N' : 'S') + ', ' + Math.abs(d.lon).toFixed(0) + '° ' + (d.lon >= 0 ? 'E' : 'O');
+    const coord = Math.abs(d.lat).toFixed(0) + '° ' + (d.lat >= 0 ? 'N' : 'S') + ', ' + Math.abs(d.lon).toFixed(0) + '° ' + (d.lon >= 0 ? 'E' : 'O');
+    // dans un des lieux entourés : son nom, les coordonnées en petit
+    const lieu = c.nomLieu ? c.nomLieu : coord;
     const eau = d.t == null ? 'terre' : 'eau à ' + nombreFR(d.t) + ' °C';
     const res = c.raison ? 'ne grandit pas' : categorie(c.Vmax).nom.toLowerCase() + ' au plus fort';
     const ligne = el('div', { style: 'border-bottom:1px solid #d3dde5;padding:5px 0;font-size:.93rem;line-height:1.35' });
-    ligne.innerHTML = '<strong>' + lieu + '</strong> (' + eau + (delta ? ', réchauffement + ' + nombreFR(delta, 1) + ' °C' : '') + ')<br>Force maximale : <strong>' +
+    ligne.innerHTML = '<strong>' + lieu + '</strong> (' + eau + (delta ? ', réchauffement + ' + nombreFR(delta, 1) + ' °C' : '') + ')' +
+      (c.nomLieu ? ' <span class="coord">' + coord + '</span>' : '') + '<br>Force maximale : <strong>' +
       Math.round(c.Vmax) + ' km/h</strong>, ' + res + '.';
     journal.prepend(ligne);
   }
@@ -188,6 +203,7 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
         spirale(ctx, P.px(cyc.lon), P.py(cyc.lat), 10 + cyc.V / 10, col, tourne ? -tms / 300 : 0);
       }
     }
+    majEtat();
     dessinerLegendeSST(ctx, 262, 26, 260, "Eau en septembre" + (delta ? ' + ' + nombreFR(delta, 1) + ' °C' : '') + ' (NOAA)');
     // cadran et message, en haut à droite
     const V = cyc ? (cyc.fini ? cyc.Vmax : cyc.V) : null;
@@ -205,7 +221,7 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     } else {
       ctx.save(); ctx.font = '600 16px Segoe UI, sans-serif'; ctx.textAlign = 'left';
       ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(254, 74, 380, 30);
-      ctx.fillStyle = '#0b3954'; ctx.fillText('Touche la carte pour poser une perturbation.', 264, 94);
+      ctx.fillStyle = '#0b3954'; ctx.fillText('Clique sur la carte pour poser une perturbation.', 264, 94);
       ctx.restore();
     }
   }
@@ -217,7 +233,7 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     const [x, y] = sc.versScene(e.clientX, e.clientY);
     if (!P.dedans(x, y)) return;
     // un toucher près d'un lieu marqué le prend exactement
-    for (const l of D.valeurs.lieuxCyclones) if (Math.hypot(x - P.px(l.lon), y - P.py(l.lat)) < 16) { poser(l.lon, l.lat); return; }
+    for (const l of D.valeurs.lieuxCyclones) if (Math.hypot(x - P.px(l.lon), y - P.py(l.lat)) < 16) { poser(l.lon, l.lat, l.nom); return; }
     poser(P.lon(x), P.lat(y));
   });
   sc.cv.addEventListener('pointermove', (e) => {

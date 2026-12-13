@@ -1,6 +1,6 @@
 // Étape 3 des Cyclones : le vrai trajet de l'ouragan Florence (HURDAT2, NHC).
-import { canvasScene, bascule } from './ui.js?v=202612131819';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerJauge, categorie, spirale } from './carte.js?v=202612131819';
+import { canvasScene, bascule, plusOptions } from './ui.js?v=202612132302';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerJauge, categorie, spirale } from './carte.js?v=202612132302';
 
 const REG = { lon0: -88, lon1: -12, lat0: 8, lat1: 46 };
 
@@ -24,12 +24,13 @@ export function sceneFlorence({ zone, outils, extra, T, D, el }) {
   const btnPlus = el('button', { class: 'btn', title: '6 heures plus tard' }, '6 h ▶');
   btnMoins.addEventListener('click', () => { pos = Math.max(0, Math.round(pos) - 1); lecture = false; majBouton(); });
   btnPlus.addEventListener('click', () => { pos = Math.min(N - 1, Math.round(pos) + 1); lecture = false; majBouton(); });
-  outils.append(btnLire, btnMoins, reglette, btnPlus, el('span', { class: 'etiquette' }, 'Vitesse'),
-    bascule(el, [[2, 'x 1'], [5, 'x 2,5']], 2, v => { vitesse = v; }));
+  const opt = plusOptions(el, T);
+  opt.boite.append(el('span', { class: 'etiquette' }, 'Vitesse'), bascule(el, [[2, 'x 1'], [5, 'x 2,5']], 2, v => { vitesse = v; }));
+  outils.append(btnLire, btnMoins, reglette, btnPlus, opt.bouton, opt.boite);
 
   // photo
   const vignette = el('div', { class: 'photo-vignette', style: 'position:static;width:100%;margin:6px 0' });
-  vignette.append(D.photo.cloneNode(), el('span', null, 'Florence vu depuis la Station spatiale internationale, le 12 septembre 2018 (photo NASA). Touche pour agrandir.'));
+  vignette.append(D.photo.cloneNode(), el('span', null, 'Florence vu depuis la Station spatiale internationale, le 12 septembre 2018 (photo NASA). Clique pour agrandir.'));
   vignette.addEventListener('click', () => {
     const g = el('div', { class: 'photo-grande' }, D.photo.cloneNode(), el('p', null, "L'ouragan Florence vu depuis la Station spatiale internationale, le 12 septembre 2018. Photo NASA."));
     g.addEventListener('click', () => g.remove());

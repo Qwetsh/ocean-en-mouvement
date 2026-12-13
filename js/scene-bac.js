@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131819';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612132302';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -76,36 +76,45 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
   };
 
   let btnVerser, curseurGob, basculeVite, caseSel, btnRetirer, curG, curD, btnRalenti;
+  // en vue : seulement ce dont les questions obligatoires ont besoin ; le reste sous « Plus d'options »
+  const opt = plusOptions(el, T);
   if (mode === 'verser') {
     curseurGob = curseur(el, { etiquette: 'Gobelet', min: 5, max: 60, pas: 1, valeur: Tgob, format: v => v + ' °C', onchange: v => { Tgob = v; } });
     basculeVite = bascule(el, [[false, 'Doucement'], [true, 'Vite']], false, v => { vite = v; });
     caseSel = caseACocher(el, 'Eau salée', false, v => { sale = v; });
     btnVerser = el('button', { class: 'btn principal' }, T('bouton.verser'));
     btnVerser.addEventListener('click', verser);
-    outils.append(curseurGob, pastilles(couleur, c => { couleur = c; }), basculeVite, caseSel, btnVerser);
+    outils.append(curseurGob, btnVerser);
+    opt.boite.append(pastilles(couleur, c => { couleur = c; }), basculeVite, caseSel);
   } else if (mode === 'cloison') {
     curG = curseur(el, { etiquette: 'Gauche', min: 5, max: 60, pas: 1, valeur: TG, format: v => v + ' °C', onchange: v => { TG = v; preparerCloison(); } });
     curD = curseur(el, { etiquette: 'Droite', min: 5, max: 60, pas: 1, valeur: TD, format: v => v + ' °C', onchange: v => { TD = v; preparerCloison(); } });
     btnRetirer = el('button', { class: 'btn principal' }, T('bouton.retirer'));
     btnRetirer.addEventListener('click', retirer);
-    outils.append(curG, pastilles(couleurG, c => { couleurG = c; }), curD, pastilles(couleurD, c => { couleurD = c; }), btnRetirer);
+    outils.append(curG, curD, btnRetirer);
+    opt.boite.append(el('span', { class: 'etiquette' }, 'Couleur à gauche'), pastilles(couleurG, c => { couleurG = c; }),
+      el('span', { class: 'etiquette' }, 'à droite'), pastilles(couleurD, c => { couleurD = c; }));
   } else {
     var curVent = curseur(el, { etiquette: 'Vent', min: -3, max: 3, pas: 1, valeur: 0, format: v => v === 0 ? 'arrêté' : (v > 0 ? 'vers la droite ' : 'vers la gauche ') + Math.abs(v), onchange: v => envoyer({ type: 'vent', force: v }) });
     var caseGlace = caseACocher(el, 'Glace (pôle)', true, v => envoyer({ type: 'glace', on: v }));
     var caseLampe = caseACocher(el, 'Lampe (tropiques)', true, v => envoyer({ type: 'lampe', on: v }));
-    outils.append(curVent, caseGlace, caseLampe);
+    outils.append(curVent);
+    opt.boite.append(caseGlace, caseLampe);
   }
   outils.append(el('span', { class: 'sep' }));
   if (mode === 'vent') {
-    outils.append(el('span', { class: 'etiquette' }, 'Vitesse'), bascule(el, [[1, 'x 1'], [4, 'x 4 (accéléré)']], 1, v => { acc = v; envoyer({ type: 'vitesse', v }); }));
+    opt.boite.append(el('span', { class: 'etiquette' }, 'Vitesse'), bascule(el, [[1, 'x 1'], [4, 'x 4 (accéléré)']], 1, v => { acc = v; envoyer({ type: 'vitesse', v }); }));
   } else {
     btnRalenti = el('button', { class: 'btn' }, T('bouton.ralenti'));
     btnRalenti.addEventListener('click', () => { ralenti = !ralenti; btnRalenti.classList.toggle('actif', ralenti); envoyer({ type: 'vitesse', v: ralenti ? 0.5 : 1 }); });
-    outils.append(btnRalenti);
+    opt.boite.append(btnRalenti);
   }
-  outils.append(btnFiger, btnRecommencer, chrono);
-  if (mode !== 'vent') outils.append(vueBascule);
-  outils.append(caseGrains);
+  // « Figer l'image » reste en vue aux étapes 2 et 3 (la question 3 le cite) ; à l'étape 1 il va dans les options
+  if (mode === 'verser') opt.boite.append(btnFiger); else outils.append(btnFiger);
+  outils.append(btnRecommencer, chrono);
+  if (mode !== 'vent') opt.boite.append(vueBascule);
+  opt.boite.append(caseGrains);
+  outils.append(opt.bouton, opt.boite);
 
   btnFiger.addEventListener('click', () => {
     fige = !fige;

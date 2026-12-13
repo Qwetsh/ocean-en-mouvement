@@ -1,6 +1,6 @@
 // Étape 4 des Courants : l'hiver à Brest et à Québec.
-import { canvasScene, caseACocher, nombreFR } from './ui.js?v=202612131819';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612131819';
+import { canvasScene, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612132302';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612132302';
 
 const REG = { lon0: -95, lon1: 15, lat0: 22, lat1: 68 };
 const GULF = [[-80.5, 25], [-79.6, 30], [-76, 34.5], [-71, 37.8], [-62, 40], [-50, 42], [-40, 45], [-30, 48.5], [-20, 51.5], [-12, 54.5]];
@@ -19,12 +19,14 @@ export function sceneBrest({ zone, outils, extra, T, D, el }) {
 
   const btnAir = el('button', { class: 'btn principal' }, T('bouton.air'));
   btnAir.addEventListener('click', () => { air = { t0: performance.now() }; });
-  outils.append(
-    el('span', { class: 'etiquette' }, 'Touche une ville sur la carte.'),
+  const opt = plusOptions(el, T);
+  opt.boite.append(
     caseACocher(el, 'Latitudes', true, v => { montrerLat = v; }),
     caseACocher(el, 'Gulf Stream', true, v => { montrerGulf = v; }),
-    caseACocher(el, "Vents d'ouest", true, v => { montrerVents = v; }),
-    btnAir);
+    caseACocher(el, "Vents d'ouest", true, v => { montrerVents = v; }));
+  outils.append(
+    el('span', { class: 'etiquette' }, 'Clique sur une ville de la carte.'),
+    btnAir, opt.bouton, opt.boite);
 
   const sc = canvasScene(zone, LW, LH, null);
   const ctx = sc.ctx;
