@@ -7,8 +7,12 @@
 # - une ligne qui commence par « - » fait une puce ; **mot** met le mot en gras ;
 # - ne change pas les noms entre crochets (l'application les cherche).
 # Une consigne : 3 ou 4 lignes numérotées au plus, une action par ligne, « clique » (ordinateur). Pas d'émoji.
-# Un texte [....aide.6] s'affiche sous la question 6, dans un bouton « Aide pour le calcul » fermé au départ.
-# Les bonus s'affichent dans un bouton « Bonus (si tu as fini) » fermé au départ.
+# Les questions s'affichent une à la fois, dans l'ordre : une ligne « 6. ... » est la question 6
+# (case 6 de la feuille de réponses). Ne change pas les numéros : la feuille et la correction en dépendent.
+# Un texte [....aide.6] s'affiche sous la question 6, dans un bouton fermé au départ
+# (« Aide pour le calcul », ou le texte [....aide.6.bouton] s'il existe).
+# Les bonus s'affichent sous la dernière question de l'étape, dans un bouton « Bonus (si tu as fini) »
+# fermé au départ ; ils n'ont pas de case, la réponse va au dos de la feuille.
 
 [accueil.titre]
 Océan en mouvement
@@ -20,7 +24,7 @@ Les masses d'eau en mouvement : des courants aux cyclones
 Comment l'eau des océans se met-elle en mouvement, et quelles conséquences pour le climat ?
 
 [accueil.consigne]
-Choisis la mission de ton groupe. Note tes réponses sur la feuille de groupe.
+Choisis la mission de ton groupe. Réponds aux questions dans l'ordre. Écris chaque réponse dans la case qui porte son numéro, sur ta feuille de groupe.
 
 [courants.titre]
 Mission Courants
@@ -34,8 +38,20 @@ Mission Cyclones
 [cyclones.resume]
 Une carte des océans : trouve où l'eau est la plus chaude, fais naître des cyclones, puis rejoue le vrai trajet de l'ouragan Florence.
 
-[noter]
-À noter sur la feuille de groupe
+[question.titre]
+Question {n} sur {total}
+
+[question.case]
+Écris ta réponse dans la case {n} de ta feuille.
+
+[bonus.titre]
+Bonus {n} sur {total}
+
+[bonus.case]
+Écris ta réponse au dos de ta feuille.
+
+[asavoir]
+À savoir
 
 [simplifie]
 Ce que la simulation simplifie
@@ -58,7 +74,13 @@ Ce que la simulation simplifie
 
 [courants.1.questions]
 1. **Écris d'abord ton hypothèse, puis verse.** D'après toi, où ira de l'eau à 40 °C versée dans de l'eau à 20 °C ?
-2. Verse de l'eau à 40 °C, puis de l'eau à 5 °C (bouton « Recommencer » entre les deux). Complète le tableau d'observations : où va l'eau chaude ? où va l'eau froide ?
+2. Verse de l'eau à 40 °C, puis de l'eau à 5 °C (bouton « Recommencer » entre les deux). Complète le tableau de la case 2 : où va l'eau chaude ? où va l'eau froide ? Explique avec le mot « dense ».
+
+[courants.1.aide.2]
+Une eau plus dense est plus lourde qu'une même quantité d'une autre eau : elle passe dessous.
+
+[courants.1.aide.2.bouton]
+Le mot dense
 
 [courants.1.bonus]
 **Bonus 1** : recommence avec de l'eau à 25 °C. Qu'est-ce qui change par rapport à l'eau à 40 °C ? Aide-toi du chronomètre : combien de temps l'eau met-elle pour atteindre l'autre bout ?
@@ -128,7 +150,7 @@ Ce que la simulation simplifie
 
 [courants.4.consigne]
 1. Clique sur Brest, puis sur Québec.
-2. Note la température moyenne de l'air en janvier et la latitude de chaque ville.
+2. Note-les dans le tableau de la case 6 : la température moyenne de l'air en janvier et la latitude de chaque ville.
 
 [courants.4.questions]
 6. Calcule l'écart entre la température de janvier à Brest et celle de Québec. Québec est-elle plus au nord ou plus au sud que Brest ? Peut-on expliquer l'écart par la latitude ?
@@ -183,7 +205,7 @@ L'air qui arrive à Québec a traversé le continent nord-américain, glacé en 
 3. Recommence sur chacun des quatre lieux entourés.
 
 [cyclones.2.questions]
-3. Essaie les quatre lieux marqués sur la carte. Pour chacun, note la température de l'eau, la force maximale du vent et ce que devient la perturbation.
+3. Essaie les quatre lieux entourés sur la carte. Complète le tableau de la case 3 : température de l'eau, force maximale du vent, ce que devient la perturbation.
 4. Quelles conditions faut-il réunir pour qu'un cyclone naisse ? Que devient-il quand il arrive sur un continent ?
 
 [cyclones.2.simplifie]
@@ -287,6 +309,12 @@ Accueil
 
 [bouton.suivant]
 Étape suivante
+
+[bouton.qsuivante]
+Question suivante
+
+[bouton.qprecedente]
+Question précédente
 
 [bouton.verser]
 Verser le gobelet

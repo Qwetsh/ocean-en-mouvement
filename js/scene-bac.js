@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612132307';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612132324';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène

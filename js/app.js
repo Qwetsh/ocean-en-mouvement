@@ -1,10 +1,10 @@
 // Application « Océan en mouvement » : chargement, accueil, missions et étapes.
-import { lireTextes, enHTML } from './textes.js?v=202612132307';
-import { sceneBac } from './scene-bac.js?v=202612132307';
-import { sceneBrest } from './scene-brest.js?v=202612132307';
-import { sceneOceans } from './scene-oceans.js?v=202612132307';
-import { sceneCyclone } from './scene-cyclone.js?v=202612132307';
-import { sceneFlorence } from './scene-florence.js?v=202612132307';
+import { lireTextes, enHTML, remplacer } from './textes.js?v=202612132324';
+import { sceneBac } from './scene-bac.js?v=202612132324';
+import { sceneBrest } from './scene-brest.js?v=202612132324';
+import { sceneOceans } from './scene-oceans.js?v=202612132324';
+import { sceneCyclone } from './scene-cyclone.js?v=202612132324';
+import { sceneFlorence } from './scene-florence.js?v=202612132324';
 
 const app = document.getElementById('app');
 
@@ -28,19 +28,19 @@ async function charger() {
   const txt = (u) => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.text(); });
   const bin = (u) => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }).then(b => new Uint8Array(b));
   const [textes, valeurs, terres, florence, m01, m02, m08, m09, moteur, worker] = await Promise.all([
-    txt('contenu/textes.txt?v=202612132307').then(lireTextes),
-    txt('donnees/valeurs.json?v=202612132307').then(JSON.parse),
-    txt('donnees/terres.json?v=202612132307').then(JSON.parse),
-    txt('donnees/florence.json?v=202612132307').then(JSON.parse),
-    bin('donnees/sst_m01.bin?v=202612132307'), bin('donnees/sst_m02.bin?v=202612132307'), bin('donnees/sst_m08.bin?v=202612132307'), bin('donnees/sst_m09.bin?v=202612132307'),
-    txt('js/bac-moteur.js?v=202612132307'), txt('js/bac-worker.js?v=202612132307'),
+    txt('contenu/textes.txt?v=202612132324').then(lireTextes),
+    txt('donnees/valeurs.json?v=202612132324').then(JSON.parse),
+    txt('donnees/terres.json?v=202612132324').then(JSON.parse),
+    txt('donnees/florence.json?v=202612132324').then(JSON.parse),
+    bin('donnees/sst_m01.bin?v=202612132324'), bin('donnees/sst_m02.bin?v=202612132324'), bin('donnees/sst_m08.bin?v=202612132324'), bin('donnees/sst_m09.bin?v=202612132324'),
+    txt('js/bac-moteur.js?v=202612132324'), txt('js/bac-worker.js?v=202612132324'),
   ]);
   // le fil de calcul du bac est fabriqué ici, sans nouveau téléchargement
   const code = moteur + '\n' + worker.replace(/importScripts\([^)]*\);?/, '');
   const workerURL = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
   // photo de Florence : chargée d'avance
   const photo = new Image();
-  photo.src = 'images/florence-iss.jpg?v=202612132307';
+  photo.src = 'images/florence-iss.jpg?v=202612132324';
   await new Promise(res => { photo.onload = photo.onerror = res; });
   // bandeau de terres pré-calculé (boîtes englobantes) pour les tests « sur terre »
   return { textes, valeurs, terres, florence, sst: { 1: m01, 2: m02, 8: m08, 9: m09 }, workerURL, photo };
@@ -124,7 +124,23 @@ function dessinerVignette(cv, id) {
   }
 }
 
-function mission(id, num) {
+// Découpe les questions d'une étape : une par ligne « N. ... » ou « **Bonus N** : ... »
+function majuscule(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+function decouper(texte) {
+  const items = [];
+  for (const ligne of (texte || '').split('\n')) {
+    const l = ligne.trim();
+    if (!l) continue;
+    const q = l.match(/^(\d+)\.\s+(.*)$/);
+    const b = l.match(/^\*\*Bonus(?:\s+\d+)?\*\*\s*:\s*(.*)$/);
+    if (q) items.push({ num: +q[1], texte: q[2] });
+    else if (b) items.push({ bonus: true, texte: majuscule(b[1]) });
+    else if (items.length) items[items.length - 1].texte += '\n' + l;
+  }
+  return items;
+}
+
+function mission(id, num, qInit) {
   const etapes = MISSIONS[id];
   if (!etapes) return accueil();
   num = Math.min(Math.max(1, num | 0), etapes.length);
@@ -147,32 +163,63 @@ function mission(id, num) {
   const defile = el('div', { class: 'defile' });
   defile.append(el('h2', null, T(et.cle + '.titre')));
   defile.append(el('div', { class: 'consigne-etape', html: enHTML(T(et.cle + '.consigne')) }));
-  const q = el('div', { class: 'questions' }, el('h3', null, T('noter')));
-  q.insertAdjacentHTML('beforeend', enHTML(T(et.cle + '.questions')));
-  // aide repliée sous une question : texte [<étape>.aide.<numéro>]
-  for (const k of Object.keys(D.textes)) {
-    const m = k.match(/^(.+)\.aide\.(\d+)$/);
-    if (!m || m[1] !== et.cle) continue;
-    const p = [...q.querySelectorAll('p')].find(x => x.textContent.trim().startsWith(m[2] + '.'));
-    const aide = el('details', { class: 'aide' }, el('summary', null, T('bouton.aide')), el('div', { html: enHTML(T(k)) }));
-    if (p) p.after(aide); else q.append(aide);
-  }
-  // bonus replié : on ne montre d'abord que les questions obligatoires
-  if (D.textes[et.cle + '.bonus']) {
-    q.append(el('details', { class: 'bonus-replie' }, el('summary', null, T('bouton.bonus')), el('div', { class: 'bonus', html: enHTML(T(et.cle + '.bonus')) })));
-  }
-  defile.append(q);
-  if (D.textes[et.cle + '.asavoir']) defile.append(el('div', { class: 'asavoir', html: enHTML(T(et.cle + '.asavoir')) }));
+
+  // une question à la fois : le cadre, puis ce que la scène ajoute (essais...), puis les textes repliés
+  const items = decouper(T(et.cle + '.questions'));
+  const total = Math.max(0, ...etapes.flatMap(e => decouper(D.textes[e.cle + '.questions'] || '').filter(x => !x.bonus).map(x => x.num)));
+  const nbBonus = items.filter(x => x.bonus).length;
+  const cadre = el('div', { class: 'questions' });
+  defile.append(cadre);
   const extra = el('div', { class: 'extra' });
   defile.append(extra);
+  if (D.textes[et.cle + '.asavoir']) {
+    const txt = T(et.cle + '.asavoir').replace(/^\*\*À savoir\*\*\s*:\s*/, '');
+    defile.append(el('details', { class: 'simplifie asavoir-replie' }, el('summary', null, T('asavoir')), el('div', { class: 'asavoir', html: enHTML(majuscule(txt)) })));
+  }
   if (D.textes[et.cle + '.simplifie']) {
     defile.append(el('details', { class: 'simplifie' }, el('summary', null, T('simplifie')), el('div', { html: enHTML(T(et.cle + '.simplifie')) })));
   }
-  const nav = el('div', { class: 'nav-etapes' },
-    el('button', { class: 'precedent', onclick: () => { location.hash = '#' + id + '/' + (num - 1); } }, '◀ ' + T('bouton.precedent')),
-    el('button', { class: 'suivant', onclick: () => { location.hash = '#' + id + '/' + (num + 1); } }, T('bouton.suivant') + ' ▶'));
-  if (num === 1) nav.firstChild.disabled = true;
-  if (num === etapes.length) nav.lastChild.disabled = true;
+
+  const btnPrec = el('button', { class: 'precedent', type: 'button' }, '◀ ' + T('bouton.qprecedente'));
+  const btnSuiv = el('button', { class: 'suivant', type: 'button' });
+  const nav = el('div', { class: 'nav-etapes' }, btnPrec, btnSuiv);
+  let iq = qInit === 'fin' ? items.length - 1 : 0;
+  if (iq < 0) iq = 0;
+  function montrer(i) {
+    iq = i;
+    const it = items[i];
+    cadre.innerHTML = '';
+    if (it) {
+      const k = it.bonus ? items.slice(0, i + 1).filter(x => x.bonus).length : 0;
+      cadre.append(el('h3', null, it.bonus ? remplacer(T('bonus.titre'), { n: k, total: nbBonus }) : remplacer(T('question.titre'), { n: it.num, total })));
+      cadre.append(el('div', { class: 'texte-question', html: enHTML(it.texte) }));
+      cadre.append(el('p', { class: 'case' }, it.bonus ? T('bonus.case') : remplacer(T('question.case'), { n: it.num })));
+      const cleAide = et.cle + '.aide.' + it.num;
+      if (!it.bonus && D.textes[cleAide]) {
+        cadre.append(el('details', { class: 'aide' }, el('summary', null, D.textes[cleAide + '.bouton'] || T('bouton.aide')), el('div', { html: enHTML(T(cleAide)) })));
+      }
+      // les bonus n'apparaissent qu'après la dernière question de l'étape
+      if (i === items.length - 1 && D.textes[et.cle + '.bonus']) {
+        cadre.append(el('details', { class: 'bonus-replie' }, el('summary', null, T('bouton.bonus')),
+          el('div', { class: 'bonus', html: enHTML(T(et.cle + '.bonus')) + '<p class="case">' + T('bonus.case') + '</p>' })));
+      }
+    }
+    // un seul bouton principal pour avancer
+    const derniere = i >= items.length - 1;
+    btnSuiv.textContent = (derniere ? T('bouton.suivant') : T('bouton.qsuivante')) + ' ▶';
+    btnSuiv.style.visibility = derniere && num === etapes.length ? 'hidden' : '';
+    btnPrec.style.visibility = i === 0 && num === 1 ? 'hidden' : '';
+    defile.scrollTop = 0;
+  }
+  btnSuiv.addEventListener('click', () => {
+    if (iq < items.length - 1) montrer(iq + 1);
+    else if (num < etapes.length) location.hash = '#' + id + '/' + (num + 1);
+  });
+  btnPrec.addEventListener('click', () => {
+    if (iq > 0) montrer(iq - 1);
+    else if (num > 1) location.hash = '#' + id + '/' + (num - 1) + '/fin';
+  });
+  montrer(iq);
   const panneau = el('aside', { class: 'panneau' }, defile, nav);
 
   app.append(barre, el('div', { class: 'contenu' }, scene, panneau));
@@ -181,8 +228,8 @@ function mission(id, num) {
 
 function route() {
   const h = location.hash.replace(/^#/, '');
-  const [id, n] = h.split('/');
-  if (MISSIONS[id]) mission(id, +n || 1); else accueil();
+  const [id, n, q] = h.split('/');
+  if (MISSIONS[id]) mission(id, +n || 1, q); else accueil();
 }
 
 charger().then(d => {
