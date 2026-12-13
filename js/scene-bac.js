@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131806';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131816';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -466,16 +466,27 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     const cm5 = 5 / 30 * (BX1 - BX0);
     const G = [...(mode === 'verser' ? obstaclesGob : []), { x0: BX1 - cm5 - 18, x1: BX1 + 4, y0: 4, y1: 38 }];
     if (vue === 'temperature') G.push({ x0: 495, x1: 765, y0: 4, y1: 40 });
+    if (mode === 'vent') {                                   // lampe, glace et ventilateur de l'étape du vent
+      if (caseLampe.input.checked) G.push({ x0: 75, x1: 225, y0: 18, y1: 124 });
+      if (caseGlace.input.checked) G.push({ x0: 788, x1: 924, y0: 124, y1: 186 });
+      const f = +curVent.input.value;
+      if (f !== 0) { const xf = f > 0 ? 330 : 670; G.push({ x0: xf - 75, x1: xf + 75, y0: 6, y1: 132 }); }
+    }
     const touche1 = (r, o) => r.x0 < o.x1 + 6 && r.x1 > o.x0 - 6 && r.y0 < o.y1 + 4 && r.y1 > o.y0 - 4;
     const touche = (r, os) => os.some(o => touche1(r, o));
-    const dansCadre = (x, w) => Math.max(4, Math.min(LW - 4 - w, x));
+    // les étiquettes restent entre les parois du bac : jamais sur une paroi ni au bord du dessin
+    const XMIN = BX0 + 6, XMAX = BX1 - 6;
+    const dedans = r => r.x0 >= XMIN && r.x1 <= XMAX && r.y0 >= 4;
+    const dansCadre = (x, w) => Math.max(XMIN, Math.min(XMAX - w, x));
     ctx.font = '700 20px Segoe UI, sans-serif';
     const lw = ctx.measureText(txt).width + 18;
     const yHaut = Math.max(4, bz - haut - 34), yCote = Math.max(4, bz - haut + 6);
     const autour = (w, y) => G.flatMap(o => [[o.x0 - 10 - w, y], [o.x1 + 10, y]]);   // de part et d'autre du gobelet
     const placesR = [[bx - lw / 2, yHaut], [bx + 12, yHaut], [bx - 12 - lw, yHaut], [bx + 12, yCote], [bx - 12 - lw, yCote], ...autour(lw, yHaut), ...autour(lw, yCote)]
-      .map(([x, y]) => ({ x0: dansCadre(x, lw), x1: dansCadre(x, lw) + lw, y0: y, y1: y + 30 }));
-    const R = placesR.find(r => !touche(r, G)) || placesR[0];
+      .map(([x, y]) => ({ x0: x, x1: x + lw, y0: y, y1: y + 30 }));
+    const R = placesR.find(r => dedans(r) && !touche(r, G))
+      || placesR.map(r => ({ ...r, x0: dansCadre(r.x0, lw), x1: dansCadre(r.x0, lw) + lw })).find(r => !touche(r, G))
+      || { ...placesR[0], x0: dansCadre(placesR[0].x0, lw), x1: dansCadre(placesR[0].x0, lw) + lw };
     ctx.fillStyle = '#0b3954'; ctx.beginPath(); ctx.roundRect(R.x0, R.y0, lw, 30, 6); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(txt, R.x0 + 9, R.y0 + 22);
     const mention = 'thermomètre (déplace-le)';
@@ -483,8 +494,11 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     const mw = ctx.measureText(mention).width;
     const yM = Math.max(16, bz - haut + 14);
     const placesM = [[bx + 12, yM], [bx - 12 - mw, yM], [bx + 12, R.y1 + 16], [bx - 12 - mw, R.y1 + 16], [bx + 12, yM + 40], [bx - 12 - mw, yM + 40], ...autour(mw, yM), ...autour(mw, R.y1 + 16)]
-      .map(([x, y]) => ({ x0: dansCadre(x, mw), x1: dansCadre(x, mw) + mw, y0: y - 12, y1: y + 3 }));
-    const M = placesM.find(m => !touche(m, G) && !touche1(m, R)) || placesM[0];
+      .map(([x, y]) => ({ x0: x, x1: x + mw, y0: y - 12, y1: y + 3 }));
+    const libreM = m => !touche(m, G) && !touche1(m, R);
+    const M = placesM.find(m => dedans(m) && libreM(m))
+      || placesM.map(m => ({ ...m, x0: dansCadre(m.x0, mw), x1: dansCadre(m.x0, mw) + mw })).find(libreM)
+      || { ...placesM[0], x0: dansCadre(placesM[0].x0, mw), x1: dansCadre(placesM[0].x0, mw) + mw };
     ctx.fillStyle = '#5b6b78';
     ctx.fillText(mention, M.x0, M.y0 + 12);
   }
