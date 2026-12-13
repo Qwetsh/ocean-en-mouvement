@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612132302';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612132307';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -72,30 +72,49 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
       p.append(b);
       return b;
     });
+    // montrer une couleur choisie automatiquement, sans la compter comme un choix de l'élève
+    p.montrer = (nom) => bts.forEach((x, i) => x.classList.toggle('actif', Object.keys(COULEURS)[i] === nom));
     return p;
   };
+  // couleur du colorant : par défaut elle suit la température (rouge = plus chaud, bleu = plus froid,
+  // vert = même température) ; un choix de l'élève dans « Plus d'options » est gardé jusqu'à « Recommencer »
+  const couleurPour = (t, ref) => t > ref ? 'rouge' : t < ref ? 'bleu' : 'vert';
+  let choixGob = null, choixG = null, choixD = null, pastGob = null, pastG = null, pastD = null;
+  function couleursAuto() {
+    if (mode === 'verser') {
+      couleur = choixGob || couleurPour(Tgob, 20);
+      if (pastGob) pastGob.montrer(couleur);
+    } else if (mode === 'cloison') {
+      couleurG = choixG || couleurPour(TG, TD);
+      couleurD = choixD || couleurPour(TD, TG);
+      if (pastG) pastG.montrer(couleurG);
+      if (pastD) pastD.montrer(couleurD);
+    }
+  }
 
   let btnVerser, curseurGob, basculeVite, caseSel, btnRetirer, curG, curD, btnRalenti;
   // en vue : seulement ce dont les questions obligatoires ont besoin ; le reste sous « Plus d'options »
   const opt = plusOptions(el, T);
   if (mode === 'verser') {
-    curseurGob = curseur(el, { etiquette: 'Gobelet', min: 5, max: 60, pas: 1, valeur: Tgob, format: v => v + ' °C', onchange: v => { Tgob = v; } });
+    curseurGob = curseur(el, { etiquette: 'Gobelet', min: 5, max: 60, pas: 1, valeur: Tgob, format: v => v + ' °C', onchange: v => { Tgob = v; couleursAuto(); } });
     basculeVite = bascule(el, [[false, 'Doucement'], [true, 'Vite']], false, v => { vite = v; });
     caseSel = caseACocher(el, 'Eau salée', false, v => { sale = v; });
     btnVerser = el('button', { class: 'btn principal' }, T('bouton.verser'));
     btnVerser.addEventListener('click', verser);
     outils.append(curseurGob, btnVerser);
-    opt.boite.append(pastilles(couleur, c => { couleur = c; }), basculeVite, caseSel);
+    pastGob = pastilles(couleur, c => { choixGob = c; couleur = c; });
+    opt.boite.append(pastGob, basculeVite, caseSel);
   } else if (mode === 'cloison') {
-    curG = curseur(el, { etiquette: 'Gauche', min: 5, max: 60, pas: 1, valeur: TG, format: v => v + ' °C', onchange: v => { TG = v; preparerCloison(); } });
-    curD = curseur(el, { etiquette: 'Droite', min: 5, max: 60, pas: 1, valeur: TD, format: v => v + ' °C', onchange: v => { TD = v; preparerCloison(); } });
+    curG = curseur(el, { etiquette: 'Gauche', min: 5, max: 60, pas: 1, valeur: TG, format: v => v + ' °C', onchange: v => { TG = v; couleursAuto(); preparerCloison(); } });
+    curD = curseur(el, { etiquette: 'Droite', min: 5, max: 60, pas: 1, valeur: TD, format: v => v + ' °C', onchange: v => { TD = v; couleursAuto(); preparerCloison(); } });
     btnRetirer = el('button', { class: 'btn principal' }, T('bouton.retirer'));
     btnRetirer.addEventListener('click', retirer);
     outils.append(curG, curD, btnRetirer);
-    opt.boite.append(el('span', { class: 'etiquette' }, 'Couleur à gauche'), pastilles(couleurG, c => { couleurG = c; }),
-      el('span', { class: 'etiquette' }, 'à droite'), pastilles(couleurD, c => { couleurD = c; }));
+    pastG = pastilles(couleurG, c => { choixG = c; couleurG = c; });
+    pastD = pastilles(couleurD, c => { choixD = c; couleurD = c; });
+    opt.boite.append(el('span', { class: 'etiquette' }, 'Couleur à gauche'), pastG, el('span', { class: 'etiquette' }, 'à droite'), pastD);
   } else {
-    var curVent = curseur(el, { etiquette: 'Vent', min: -3, max: 3, pas: 1, valeur: 0, format: v => v === 0 ? 'arrêté' : (v > 0 ? 'vers la droite ' : 'vers la gauche ') + Math.abs(v), onchange: v => envoyer({ type: 'vent', force: v }) });
+    var curVent = curseur(el, { etiquette: 'Vent', min: 0, max: 3, pas: 1, valeur: 0, format: v => v === 0 ? 'arrêté' : (v > 0 ? 'vers la droite ' : 'vers la gauche ') + Math.abs(v), onchange: v => envoyer({ type: 'vent', force: v }) });
     var caseGlace = caseACocher(el, 'Glace (pôle)', true, v => envoyer({ type: 'glace', on: v }));
     var caseLampe = caseACocher(el, 'Lampe (tropiques)', true, v => envoyer({ type: 'lampe', on: v }));
     outils.append(curVent);
@@ -170,6 +189,7 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     worker.postMessage({ type: 'init', nx: g.nx, nz: g.nz, dt: g.dt, nu: g.nu, T0: 20, grains: g.grains || 400, frein });
   }
   function recommencer() {
+    choixGob = choixG = choixD = null; couleursAuto();
     fige = false; btnFiger.textContent = T('bouton.figer'); btnFiger.classList.remove('actif'); bandeau.style.display = 'none';
     image = null; traces = null; departVerse = null; versementEnCours = false;
     if (mode === 'verser') {
