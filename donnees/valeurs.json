@@ -1,0 +1,35 @@
+{
+  "villes": {
+    "brest": {
+      "nom": "Brest",
+      "station": "Brest-Guipavas",
+      "lat": 48.45, "lon": -4.42,
+      "janvier": 7.1,
+      "eau": 11.3,
+      "eauLieu": "au large de Brest (48,5° N, 5,5° O)",
+      "source": "Météo-France, normales 1991-2020 ; eau : NOAA OI SST v2, moyenne de janvier 1991-2020"
+    },
+    "quebec": {
+      "nom": "Québec",
+      "station": "Québec / Jean-Lesage",
+      "lat": 46.80, "lon": -71.38,
+      "janvier": -11.9,
+      "eau": 0.2,
+      "eauLieu": "dans le golfe du Saint-Laurent (47,5° N, 62,5° O)",
+      "source": "Environnement et Changement climatique Canada, normales 1991-2020 ; eau : NOAA OI SST v2, moyenne de janvier 1991-2020"
+    }
+  },
+  "lieuxCyclones": [
+    { "nom": "Antilles", "lat": 15.5, "lon": -55.5 },
+    { "nom": "Équateur", "lat": 0.5, "lon": -30.5 },
+    { "nom": "Bretagne", "lat": 47.5, "lon": -8.5 },
+    { "nom": "Metz", "lat": 49.12, "lon": 6.18 }
+  ],
+  "cyclones": {
+    "seuil": 26,
+    "latMin": 5,
+    "mpi": { "A": 28.2, "B": 55.8, "C": 0.1813, "T0": 30.0, "unite": "m/s", "source": "DeMaria et Kaplan (1994)" },
+    "terre": { "Vb_kt": 26.7, "alpha_h": 0.095, "R": 0.9, "source": "Kaplan et DeMaria (1995)" },
+    "categories_kmh": [63, 119, 154, 178, 209, 252]
+  }
+}

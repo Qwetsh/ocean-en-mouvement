@@ -1,0 +1,272 @@
+# Textes de l'application « Océan en mouvement » (5e, séquence 2, activité 3).
+#
+# Comment retoucher ce fichier :
+# - une ligne qui commence par # est un commentaire, elle n'apparaît pas ;
+# - chaque texte commence par son nom entre crochets, par exemple [courants.1.consigne] ;
+# - le texte va jusqu'au nom suivant ; une ligne vide fait un nouveau paragraphe ;
+# - une ligne qui commence par « - » fait une puce ; **mot** met le mot en gras ;
+# - ne change pas les noms entre crochets (l'application les cherche).
+# Une consigne tient en deux lignes au plus. Pas d'émoji.
+
+[accueil.titre]
+Océan en mouvement
+
+[accueil.sous-titre]
+Les masses d'eau en mouvement : des courants aux cyclones
+
+[accueil.problematique]
+Comment l'eau des océans se met-elle en mouvement, et quelles conséquences pour le climat ?
+
+[accueil.consigne]
+Choisis la mission de ton groupe. Note tes réponses sur la feuille de groupe.
+
+[courants.titre]
+Mission Courants
+
+[courants.resume]
+Un bac d'eau virtuel : verse de l'eau chaude ou froide, retire une cloison, fais souffler le vent. Puis compare l'hiver à Brest et à Québec.
+
+[cyclones.titre]
+Mission Cyclones
+
+[cyclones.resume]
+Une carte des océans : trouve où l'eau est la plus chaude, fais naître des cyclones, puis rejoue le vrai trajet de l'ouragan Florence.
+
+[noter]
+À noter sur la feuille de groupe
+
+[simplifie]
+Ce que la simulation simplifie
+
+# ------------------------------------------------------------------
+# MISSION COURANTS
+# ------------------------------------------------------------------
+
+[courants.1.onglet]
+1. Verser
+
+[courants.1.titre]
+Étape 1 : verser de l'eau dans le bac
+
+[courants.1.consigne]
+Le bac contient de l'eau à 20 °C. Règle le gobelet, puis verse-le à gauche du bac.
+
+[courants.1.questions]
+1. **Avant de verser** : d'après toi, où ira de l'eau à 40 °C versée dans de l'eau à 20 °C ? Écris ton hypothèse.
+2. Verse de l'eau à 40 °C, puis de l'eau à 5 °C (bouton « Recommencer » entre les deux). Complète le tableau d'observations : où va l'eau chaude ? où va l'eau froide ?
+3. Recommence avec de l'eau à 25 °C. Qu'est-ce qui change par rapport à l'eau à 40 °C ? Aide-toi du chronomètre : combien de temps l'eau met-elle pour atteindre l'autre bout ?
+
+[courants.1.bonus]
+**Bonus** : coche « eau salée » et verse de l'eau à 10 °C. Compare avec de l'eau à 10 °C sans sel. Que fait le sel ?
+
+[courants.1.simplifie]
+- Le bac est vu de côté, comme une tranche : le calcul est fait en deux dimensions.
+- Le colorant suit l'eau sans s'étaler tout seul. Dans un vrai bac, il s'étale aussi un peu.
+- « Verser vite » est imité : dans un vrai bac, l'eau tourbillonne dans tous les sens.
+- Les vitesses de l'eau sont calculées et sont proches de celles d'un vrai bac.
+
+[courants.2.onglet]
+2. La cloison
+
+[courants.2.titre]
+Étape 2 : la cloison qu'on retire
+
+[courants.2.consigne]
+Une cloison sépare de l'eau chaude (à gauche) et de l'eau froide (à droite). Retire-la et observe.
+
+[courants.2.questions]
+4. Décris le trajet de l'eau chaude et celui de l'eau froide quand on retire la cloison. Fais un schéma du bac avec des flèches (le bouton « Figer l'image » arrête le temps).
+5. Au bout de 20 secondes, mesure avec le thermomètre la température en surface, puis au fond du bac. Explique la différence avec le mot **dense**.
+
+[courants.2.simplifie]
+- Le bac est vu de côté : le calcul est fait en deux dimensions.
+- La cloison se retire d'un coup, sans remuer l'eau.
+
+[courants.3.onglet]
+3. Le vent
+
+[courants.3.titre]
+Étape 3 : le vent souffle sur le bac
+
+[courants.3.consigne]
+Allume le ventilateur : il souffle sur l'eau comme le vent sur l'océan. La glace, à droite, joue le rôle d'un pôle.
+
+[courants.3.questions]
+6. Suis les grains pendant une minute, puis dessine le trajet de l'eau dans le bac.
+7. Qu'est-ce qui fait avancer l'eau en surface ? Qu'est-ce qui la fait plonger près de la glace ?
+8. Mesure la température au fond du bac. Dans l'océan, l'eau profonde (sous 200 m) est froide : environ 4 °C en moyenne, même sous les tropiques. Explique pourquoi avec ce que tu as vu.
+
+[courants.3.asavoir]
+**À savoir** : le Gulf Stream est un courant de surface, poussé par les vents. Près des pôles, l'eau de surface devient froide et salée : elle plonge vers le fond.
+
+[courants.3.simplifie]
+- Le bac est vu de côté : le calcul est fait en deux dimensions.
+- La lampe joue le rôle du soleil des tropiques, la glace celui des régions polaires.
+- Dans l'océan, l'eau qui plonge près des pôles est aussi plus salée. Ici, seul le froid la rend plus dense.
+- L'accéléré fait passer le temps plus vite : les vitesses réelles du bac sont de l'ordre du centimètre par seconde.
+
+[courants.4.onglet]
+4. Brest et Québec
+
+[courants.4.titre]
+Étape 4 : l'hiver à Brest et à Québec
+
+[courants.4.consigne]
+Touche Brest, puis Québec. Note la température moyenne de l'air en janvier et la latitude de chaque ville.
+
+[courants.4.questions]
+9. Calcule l'écart entre la température de janvier à Brest et celle de Québec.
+10. Québec est-elle plus au nord ou plus au sud que Brest ? Peut-on expliquer l'écart par la latitude ?
+11. Appuie sur « D'où vient l'air ? ». Explique pourquoi l'hiver est bien plus doux à Brest qu'à Québec. Utilise les mots : vent d'ouest, océan, Gulf Stream.
+
+[courants.4.air.brest]
+L'air qui arrive à Brest a passé des jours au-dessus de l'océan Atlantique, qui reste tiède en hiver.
+
+[courants.4.air.quebec]
+L'air qui arrive à Québec a traversé le continent nord-américain, glacé en hiver.
+
+[courants.4.simplifie]
+- Les vents d'hiver soufflent le plus souvent de l'ouest, mais pas tous les jours.
+- Le trajet du Gulf Stream est dessiné de façon simplifiée.
+- L'océan reste tiède en hiver parce qu'il garde la chaleur de l'été, et parce que le Gulf Stream lui apporte en plus de la chaleur des tropiques.
+
+# ------------------------------------------------------------------
+# MISSION CYCLONES
+# ------------------------------------------------------------------
+
+[cyclones.1.onglet]
+1. La carte
+
+[cyclones.1.titre]
+Étape 1 : la carte des océans
+
+[cyclones.1.consigne]
+La carte montre la température de l'eau en surface. Touche l'océan pour lire la température.
+
+[cyclones.1.questions]
+1. En septembre (été de l'hémisphère nord), où l'eau dépasse-t-elle 26 °C ? Cite deux régions du monde et donne leur latitude.
+2. En février (été de l'hémisphère sud), où se trouve l'eau à plus de 26 °C ? Qu'est-ce qui a changé ?
+
+[cyclones.1.simplifie]
+- Les températures sont des moyennes de 1991 à 2020 (NOAA). Une année donnée peut être un peu plus chaude ou plus froide.
+- Chaque case de la carte fait environ 100 km de côté.
+
+[cyclones.2.onglet]
+2. Faire naître
+
+[cyclones.2.titre]
+Étape 2 : fais naître un cyclone
+
+[cyclones.2.consigne]
+Touche la carte pour poser une perturbation (un groupe de nuages d'orage), puis regarde ce qu'elle devient.
+
+[cyclones.2.questions]
+3. Essaie les quatre lieux marqués sur la carte. Pour chacun, note la température de l'eau, la force maximale du vent et ce que devient la perturbation.
+4. Quelles conditions faut-il réunir pour qu'un cyclone naisse ?
+5. Que devient un cyclone quand il arrive sur un continent ?
+
+[cyclones.2.simplifie]
+- Le seuil de 26 °C est approché : il faut en réalité une eau chaude sur une cinquantaine de mètres de profondeur.
+- Les vents en altitude et l'humidité de l'air jouent aussi un rôle. La simulation n'en tient pas compte.
+- Le trajet est simplifié : vers l'ouest sous les tropiques, puis vers le nord-est.
+- La force maximale vient d'une formule tirée des mesures (DeMaria et Kaplan, 1994).
+
+[cyclones.equateur]
+Sur l'équateur, l'air ne se met pas à tourner : la perturbation reste un groupe d'orages et disparaît.
+
+[cyclones.terre]
+Sur un continent, il n'y a pas d'eau chaude qui s'évapore : la perturbation ne grandit pas.
+
+[cyclones.froid]
+L'eau est trop froide (moins de {seuil} °C) : la perturbation ne grandit pas et disparaît.
+
+[cyclones.nait]
+L'eau est chaude (plus de {seuil} °C) et loin de l'équateur : la perturbation grandit.
+
+[cyclones.3.onglet]
+3. Florence
+
+[cyclones.3.titre]
+Étape 3 : l'ouragan Florence (septembre 2018)
+
+[cyclones.3.consigne]
+Rejoue le vrai trajet de l'ouragan Florence, 6 heures par 6 heures. Regarde la force du vent.
+
+[cyclones.3.questions]
+6. Relève la force du vent le 14 septembre, à l'arrivée sur la côte, puis le 16 septembre à 18 h.
+7. Calcule la perte de force en deux jours, puis explique-la à l'aide de l'étape 2.
+
+[cyclones.3.bonus]
+**Bonus** : Florence avait déjà faibli en mer, du 11 au 14 septembre. Les scientifiques expliquent que sous l'ouragan, la couche d'eau chaude était peu épaisse : ses vents ont fait remonter de l'eau froide des profondeurs. Explique pourquoi cela l'a affaibli.
+
+[cyclones.3.asavoir]
+**À savoir** : les plus gros dégâts de Florence sont venus de la pluie, qui a provoqué des inondations record en Caroline du Nord.
+
+[cyclones.3.simplifie]
+- Ce sont les vraies mesures du Centre national des ouragans des États-Unis (NHC), toutes les 6 heures.
+- La force du vent est le vent le plus fort, mesuré sur une minute.
+- Les heures sont en temps universel (une heure de moins qu'en France en hiver).
+
+[cyclones.4.onglet]
+Bonus : plus chaud
+
+[cyclones.4.titre]
+Bonus : des océans plus chauds
+
+[cyclones.4.consigne]
+Réchauffe les océans avec le curseur, puis fais naître des cyclones aux mêmes endroits qu'à l'étape 2.
+
+[cyclones.4.questions]
+8. Qu'est-ce qui change quand l'océan est plus chaud ? Compare la force maximale des cyclones.
+9. Lis ce que disent les scientifiques (bouton ci-dessous). De quoi sont-ils sûrs ? De quoi sont-ils moins sûrs ?
+
+[cyclones.4.giec]
+Les scientifiques du GIEC prévoient qu'avec le réchauffement, **la part des cyclones les plus violents augmente**, avec des vents plus forts et **plus de pluie**.
+Pour le **nombre total** de cyclones, ils sont **moins sûrs** : il devrait rester le même ou diminuer.
+
+[cyclones.4.seuil]
+Quand les océans se réchauffent, le seuil de naissance monte aussi : l'air des tropiques se réchauffe en même temps que l'eau.
+
+[cyclones.4.simplifie]
+- Le réchauffement est ajouté partout de la même façon. En réalité, il est plus fort à certains endroits.
+- Le seuil de naissance monte avec la température des tropiques : c'est pour cela que la simulation ne fait pas naître plus de cyclones.
+
+# ------------------------------------------------------------------
+# Boutons et étiquettes
+# ------------------------------------------------------------------
+
+[bouton.accueil]
+Accueil
+
+[bouton.precedent]
+Étape précédente
+
+[bouton.suivant]
+Étape suivante
+
+[bouton.verser]
+Verser le gobelet
+
+[bouton.recommencer]
+Recommencer
+
+[bouton.ralenti]
+Ralenti x 0,5
+
+[bouton.figer]
+Figer l'image
+
+[bouton.reprendre]
+Reprendre
+
+[bouton.retirer]
+Retirer la cloison
+
+[bouton.air]
+D'où vient l'air ?
+
+[bouton.giec]
+Ce que disent les scientifiques
+
+[fige]
+Image figée : fais ton schéma, puis appuie sur « Reprendre ».

@@ -1,0 +1,450 @@
+// Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
+import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js';
+
+const LW = 1000, LH = 560;
+const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
+const COULEURS = {
+  rouge: [214, 40, 40], bleu: [29, 95, 209], vert: [42, 157, 75], jaune: [233, 178, 0],
+};
+const EAU = [228, 241, 250];
+const GRILLES = {
+  fine: { nx: 200, nz: 80, dt: 0.025 },
+  moyenne: { nx: 150, nz: 60, dt: 0.03 },
+  grosse: { nx: 100, nz: 40, dt: 0.04 },
+  vent: { nx: 120, nz: 48, dt: 0.05 },
+};
+
+// Palette « caméra thermique » du bac (°C)
+const PAL = [[0, [20, 40, 150]], [8, [40, 110, 220]], [16, [150, 205, 240]], [20, [240, 240, 235]],
+  [26, [250, 200, 120]], [34, [240, 120, 50]], [45, [200, 30, 30]], [60, [110, 0, 30]]];
+function couleurT(t) {
+  if (t <= PAL[0][0]) return PAL[0][1];
+  for (let i = 1; i < PAL.length; i++) if (t <= PAL[i][0]) {
+    const [t0, c0] = PAL[i - 1], [t1, c1] = PAL[i], a = (t - t0) / (t1 - t0);
+    return [c0[0] + a * (c1[0] - c0[0]), c0[1] + a * (c1[1] - c0[1]), c0[2] + a * (c1[2] - c0[2])];
+  }
+  return PAL[PAL.length - 1][1];
+}
+const LUT_T = new Uint8Array(241 * 3);   // 0..60 °C par quart de degré
+for (let n = 0; n <= 240; n++) { const c = couleurT(n / 4); LUT_T[3 * n] = c[0]; LUT_T[3 * n + 1] = c[1]; LUT_T[3 * n + 2] = c[2]; }
+
+// choix de la grille selon la vitesse de l'ordinateur (mesurée une fois par session)
+function grilleChoisie() {
+  const g = sessionStorage.getItem('ocean-grille');
+  return g && GRILLES[g] ? g : null;
+}
+
+export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
+  let worker = null, info = null, image = null;
+  let enPause = false, fige = false, ralenti = false, acc = 1;
+  let vue = mode === 'vent' ? 'temperature' : 'colorant';
+  let grainsVisibles = mode === 'vent';
+  let couleur = 'rouge', couleurG = 'rouge', couleurD = 'bleu';
+  let Tgob = 40, vite = false, sale = false, TG = 40, TD = 10;
+  let cloisonY = 0, cloisonPartie = false, anim = 0;
+  let thermo = { x: mode === 'cloison' ? 0.22 : 0.20, z: 0.105 };   // bulbe (m)
+  let glisse = false, departVerse = null, versementEnCours = false;
+  let traces = null;
+  const fond = document.createElement('canvas');
+  const fctx = fond.getContext('2d');
+  let imgData = null;
+
+  // ---------- commandes ----------
+  const chrono = el('span', { class: 'chrono', title: 'Chronomètre' }, '0,0 s');
+  const btnRecommencer = el('button', { class: 'btn' }, T('bouton.recommencer'));
+  const btnFiger = el('button', { class: 'btn' }, T('bouton.figer'));
+  const bandeau = el('div', { class: 'bandeau' }); bandeau.style.display = 'none';
+  zone.append(bandeau);
+  const vueBascule = bascule(el, [['colorant', 'Colorant'], ['temperature', 'Température']], vue, v => { vue = v; });
+  const caseGrains = caseACocher(el, 'Grains', grainsVisibles, v => { grainsVisibles = v; });
+  const pastilles = (actif, onchange) => {
+    const p = el('div', { class: 'pastilles' });
+    const bts = Object.entries(COULEURS).map(([nom, c]) => {
+      const b = el('button', { class: 'pastille', type: 'button', title: nom, 'aria-label': 'couleur ' + nom });
+      b.style.background = `rgb(${c})`;
+      b.addEventListener('click', () => { bts.forEach(x => x.classList.toggle('actif', x === b)); onchange(nom); });
+      if (nom === actif) b.classList.add('actif');
+      p.append(b);
+      return b;
+    });
+    return p;
+  };
+
+  let btnVerser, curseurGob, basculeVite, caseSel, btnRetirer, curG, curD, btnRalenti;
+  if (mode === 'verser') {
+    curseurGob = curseur(el, { etiquette: 'Gobelet', min: 5, max: 60, pas: 1, valeur: Tgob, format: v => v + ' °C', onchange: v => { Tgob = v; } });
+    basculeVite = bascule(el, [[false, 'Doucement'], [true, 'Vite']], false, v => { vite = v; });
+    caseSel = caseACocher(el, 'Eau salée', false, v => { sale = v; });
+    btnVerser = el('button', { class: 'btn principal' }, T('bouton.verser'));
+    btnVerser.addEventListener('click', verser);
+    outils.append(curseurGob, pastilles(couleur, c => { couleur = c; }), basculeVite, caseSel, btnVerser);
+  } else if (mode === 'cloison') {
+    curG = curseur(el, { etiquette: 'Gauche', min: 5, max: 60, pas: 1, valeur: TG, format: v => v + ' °C', onchange: v => { TG = v; preparerCloison(); } });
+    curD = curseur(el, { etiquette: 'Droite', min: 5, max: 60, pas: 1, valeur: TD, format: v => v + ' °C', onchange: v => { TD = v; preparerCloison(); } });
+    btnRetirer = el('button', { class: 'btn principal' }, T('bouton.retirer'));
+    btnRetirer.addEventListener('click', retirer);
+    outils.append(curG, pastilles(couleurG, c => { couleurG = c; }), curD, pastilles(couleurD, c => { couleurD = c; }), btnRetirer);
+  } else {
+    var curVent = curseur(el, { etiquette: 'Vent', min: -3, max: 3, pas: 1, valeur: 0, format: v => v === 0 ? 'arrêté' : (v > 0 ? 'vers la droite ' : 'vers la gauche ') + Math.abs(v), onchange: v => envoyer({ type: 'vent', force: v }) });
+    var caseGlace = caseACocher(el, 'Glace (pôle)', true, v => envoyer({ type: 'glace', on: v }));
+    var caseLampe = caseACocher(el, 'Lampe (tropiques)', true, v => envoyer({ type: 'lampe', on: v }));
+    outils.append(curVent, caseGlace, caseLampe);
+  }
+  outils.append(el('span', { class: 'sep' }));
+  if (mode === 'vent') {
+    outils.append(el('span', { class: 'etiquette' }, 'Vitesse'), bascule(el, [[1, 'x 1'], [4, 'x 4 (accéléré)']], 1, v => { acc = v; envoyer({ type: 'vitesse', v }); }));
+  } else {
+    btnRalenti = el('button', { class: 'btn' }, T('bouton.ralenti'));
+    btnRalenti.addEventListener('click', () => { ralenti = !ralenti; btnRalenti.classList.toggle('actif', ralenti); envoyer({ type: 'vitesse', v: ralenti ? 0.5 : 1 }); });
+    outils.append(btnRalenti);
+  }
+  outils.append(btnFiger, btnRecommencer, chrono);
+  if (mode !== 'vent') outils.append(vueBascule);
+  outils.append(caseGrains);
+
+  btnFiger.addEventListener('click', () => {
+    fige = !fige;
+    btnFiger.textContent = fige ? T('bouton.reprendre') : T('bouton.figer');
+    btnFiger.classList.toggle('actif', fige);
+    bandeau.textContent = T('fige');
+    bandeau.style.display = fige ? '' : 'none';
+    envoyer({ type: 'pause', on: fige || enPause });
+  });
+  btnRecommencer.addEventListener('click', recommencer);
+
+  // ---------- calcul ----------
+  function envoyer(m) { if (worker) worker.postMessage(m); }
+  function demarrer(nomGrille) {
+    if (worker) worker.terminate();
+    const g = GRILLES[nomGrille];
+    worker = new Worker(D.workerURL);
+    worker.onmessage = (e) => {
+      const m = e.data;
+      if (m.type === 'pret') { info = m; traces = null; recommencer(); }
+      else if (m.type === 'image') { image = m; }
+    };
+    worker.postMessage({ type: 'init', nx: g.nx, nz: g.nz, dt: g.dt, T0: 20, grains: 400 });
+  }
+  function recommencer() {
+    fige = false; btnFiger.textContent = T('bouton.figer'); btnFiger.classList.remove('actif'); bandeau.style.display = 'none';
+    image = null; traces = null; departVerse = null; versementEnCours = false;
+    if (mode === 'verser') {
+      envoyer({ type: 'remplir', T0: 20 }); envoyer({ type: 'pause', on: true }); enPause = true;
+      btnVerser.disabled = false; curseurGob.input.disabled = false;
+    } else if (mode === 'cloison') {
+      cloisonPartie = false; cloisonY = 0;
+      curG.input.disabled = false; curD.input.disabled = false; btnRetirer.disabled = false;
+      preparerCloison();
+    } else {
+      envoyer({ type: 'remplir', T0: 20 });
+      envoyer({ type: 'vent', force: +curVent.input.value });
+      envoyer({ type: 'glace', on: caseGlace.input.checked });
+      envoyer({ type: 'lampe', on: caseLampe.input.checked });
+      envoyer({ type: 'vitesse', v: acc });
+      envoyer({ type: 'pause', on: false }); enPause = false;
+    }
+    if (mode !== 'vent') envoyer({ type: 'vitesse', v: ralenti ? 0.5 : 1 });
+  }
+  function preparerCloison() {
+    if (cloisonPartie) return;
+    envoyer({ type: 'cloison', TG, TD }); envoyer({ type: 'pause', on: true }); enPause = true;
+  }
+  function retirer() {
+    cloisonPartie = true; anim = performance.now();
+    curG.input.disabled = true; curD.input.disabled = true; btnRetirer.disabled = true;
+    envoyer({ type: 'retirer' }); envoyer({ type: 'pause', on: fige }); enPause = false;
+  }
+  function verser() {
+    btnVerser.disabled = true; curseurGob.input.disabled = true;
+    versementEnCours = true; departVerse = performance.now();
+    envoyer({ type: 'verser', T: Tgob, S: sale ? 35 : 0, vite, volume: 400 });
+    envoyer({ type: 'pause', on: fige }); enPause = false;
+  }
+
+  // choix de la grille : mesure rapide au premier passage
+  const choix = mode === 'vent' ? 'vent' : grilleChoisie();
+  if (choix) demarrer(choix);
+  else {
+    const essai = new Worker(D.workerURL);
+    essai.onmessage = (e) => {
+      if (e.data.type === 'pret') essai.postMessage({ type: 'mesure', n: 30 });
+      if (e.data.type === 'mesure') {
+        const ms = e.data.ms;
+        const g = ms <= 12 ? 'fine' : ms <= 24 ? 'moyenne' : 'grosse';
+        sessionStorage.setItem('ocean-grille', g);
+        essai.postMessage({ type: 'arret' });
+        demarrer(g);
+      }
+    };
+    essai.postMessage({ type: 'init', nx: 200, nz: 80, dt: 0.025, T0: 20, grains: 10 });
+  }
+
+  // ---------- dessin ----------
+  const sc = canvasScene(zone, LW, LH, null);
+  const ctx = sc.ctx;
+  const px = (xm) => BX0 + xm / 0.30 * (BX1 - BX0);
+  const pz = (zm) => BY1 - zm / 0.12 * (BY1 - BY0);
+
+  function couleurDye(nom) { return COULEURS[nom]; }
+
+  function rendreChamp() {
+    if (!image || !info) return false;
+    const fnx = info.fnx, fnz = info.fnz;
+    if (fond.width !== fnx || fond.height !== fnz) { fond.width = fnx; fond.height = fnz; imgData = fctx.createImageData(fnx, fnz); }
+    const d = imgData.data;
+    if (vue === 'colorant') {
+      let c1, c0;
+      if (mode === 'cloison') { c1 = couleurDye(couleurG); c0 = couleurDye(couleurD); }
+      else { c1 = couleurDye(couleur); c0 = EAU; }
+      const lut = new Uint8Array(256 * 3);
+      for (let n = 0; n < 256; n++) {
+        const a = n / 255;
+        for (let j = 0; j < 3; j++) lut[3 * n + j] = c0[j] + (c1[j] - c0[j]) * a;
+      }
+      const dye = image.dye;
+      for (let k = 0; k < fnz; k++) {
+        const row = (fnz - 1 - k) * fnx;
+        for (let i = 0; i < fnx; i++) {
+          const v = dye[i + k * fnx], o = 4 * (row + i);
+          d[o] = lut[3 * v]; d[o + 1] = lut[3 * v + 1]; d[o + 2] = lut[3 * v + 2]; d[o + 3] = 255;
+        }
+      }
+    } else {
+      const Tt = image.T, nx = info.nx, nz = info.nz, DF = 2;
+      for (let k = 0; k < fnz; k++) {
+        const row = (fnz - 1 - k) * fnx, z = k / DF;
+        let kk = z | 0; if (kk > nz - 2) kk = nz - 2; const az = z - kk;
+        for (let i = 0; i < fnx; i++) {
+          const x = i / DF; let ii = x | 0; if (ii > nx - 2) ii = nx - 2; const ax = x - ii, p = ii + kk * nx;
+          const t = (Tt[p] * (1 - ax) + Tt[p + 1] * ax) * (1 - az) + (Tt[p + nx] * (1 - ax) + Tt[p + nx + 1] * ax) * az;
+          let n = Math.round(t * 4); if (n < 0) n = 0; else if (n > 240) n = 240;
+          const o = 4 * (row + i);
+          d[o] = LUT_T[3 * n]; d[o + 1] = LUT_T[3 * n + 1]; d[o + 2] = LUT_T[3 * n + 2]; d[o + 3] = 255;
+        }
+      }
+    }
+    fctx.putImageData(imgData, 0, 0);
+    return true;
+  }
+
+  function temperatureEn(xm, zm) {
+    if (!image || !info) return null;
+    const nx = info.nx, nz = info.nz;
+    let x = xm / info.L * (nx - 1), z = zm / info.H * (nz - 1);
+    x = Math.max(0, Math.min(nx - 1.001, x)); z = Math.max(0, Math.min(nz - 1.001, z));
+    const i = x | 0, k = z | 0, ax = x - i, az = z - k, p = i + k * nx, Tt = image.T;
+    return (Tt[p] * (1 - ax) + Tt[p + 1] * ax) * (1 - az) + (Tt[p + nx] * (1 - ax) + Tt[p + nx + 1] * ax) * az;
+  }
+
+  function dessinerGrains() {
+    if (!image || !grainsVisibles) return;
+    const g = image.grains, NG = g.length / 2, LT = 10;
+    if (!traces || traces.n !== NG) traces = { n: NG, x: new Float32Array(NG * LT), z: new Float32Array(NG * LT), pos: 0, plein: 0 };
+    if (!fige) {
+      const p = traces.pos;
+      for (let n = 0; n < NG; n++) { traces.x[n * LT + p] = g[2 * n]; traces.z[n * LT + p] = g[2 * n + 1]; }
+      traces.pos = (p + 1) % LT; traces.plein = Math.min(LT, traces.plein + 1);
+    }
+    ctx.strokeStyle = 'rgba(20,20,20,.35)'; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let n = 0; n < NG; n++) {
+      for (let j = 0; j < traces.plein - 1; j++) {
+        const a = (traces.pos - 1 - j + 2 * LT) % LT, b = (a - 1 + LT) % LT;
+        const xa = traces.x[n * LT + a], xb = traces.x[n * LT + b];
+        if (Math.abs(xa - xb) > 0.02) continue;
+        ctx.moveTo(px(xa), pz(traces.z[n * LT + a])); ctx.lineTo(px(xb), pz(traces.z[n * LT + b]));
+      }
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#111';
+    for (let n = 0; n < NG; n++) ctx.fillRect(px(g[2 * n]) - 1.6, pz(g[2 * n + 1]) - 1.6, 3.2, 3.2);
+  }
+
+  function dessinerGobelet(t) {
+    if (mode !== 'verser') return;
+    const verse = image ? image.verse : 0;
+    const enCours = versementEnCours && image && !image.versementFini;
+    if (image && image.versementFini && versementEnCours && image.verse >= 0.99) versementEnCours = false;
+    const fini = !enCours && verse > 0.98;
+    const ang = enCours ? -1.05 : 0;
+    ctx.save();
+    ctx.translate(enCours ? 175 : 140, enCours ? 70 : 90);
+    ctx.rotate(ang);
+    // gobelet
+    const w = 70, h = 90;
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.strokeStyle = '#4a5a66'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(-w / 2, -h / 2); ctx.lineTo(-w / 2 + 8, h / 2); ctx.lineTo(w / 2 - 8, h / 2); ctx.lineTo(w / 2, -h / 2); ctx.stroke();
+    const reste = fini ? 0 : 1 - verse;
+    if (reste > 0.01) {
+      const c = COULEURS[couleur];
+      ctx.fillStyle = `rgb(${c})`;
+      const hy = h * 0.85 * reste;
+      ctx.beginPath(); ctx.moveTo(-w / 2 + 8 * (1 - (hy / h)), h / 2 - hy); ctx.lineTo(-w / 2 + 8, h / 2); ctx.lineTo(w / 2 - 8, h / 2); ctx.lineTo(w / 2 - 8 * (1 - hy / h), h / 2 - hy); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    // étiquette du gobelet
+    ctx.fillStyle = '#1b2a35'; ctx.font = '600 17px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('Gobelet : 400 mL', 215, 40);
+    ctx.fillText(Tgob + ' °C' + (sale ? ', salée' : ''), 215, 62);
+    if (enCours) {
+      // filet d'eau qui tombe
+      const c = COULEURS[couleur];
+      ctx.strokeStyle = `rgba(${c},.85)`; ctx.lineWidth = vite ? 14 : 5;
+      ctx.beginPath(); ctx.moveTo(140, 100);
+      const yb = vite ? BY0 + 4 : BY0 + 2;
+      ctx.quadraticCurveTo(122, 130, 118 + Math.sin(t / 80) * 2, yb); ctx.stroke();
+    }
+  }
+
+  function dessinerVent(t) {
+    if (mode !== 'vent' || !image) return;
+    const f = +curVent.input.value;
+    // lampe
+    if (caseLampe.input.checked) {
+      ctx.fillStyle = '#f7d046'; ctx.strokeStyle = '#a0801a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(150, 60, 22, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(247,208,70,.8)'; ctx.lineWidth = 3;
+      for (let a = 0; a < 8; a++) { const an = a * Math.PI / 4; ctx.beginPath(); ctx.moveTo(150 + 28 * Math.cos(an), 60 + 28 * Math.sin(an)); ctx.lineTo(150 + 38 * Math.cos(an), 60 + 38 * Math.sin(an)); ctx.stroke(); }
+      ctx.fillStyle = '#1b2a35'; ctx.font = '600 16px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Lampe (tropiques)', 150, 118);
+    }
+    // glace
+    if (caseGlace.input.checked) {
+      ctx.fillStyle = 'rgba(230,248,255,.95)'; ctx.strokeStyle = '#7fb6d6'; ctx.lineWidth = 2;
+      for (let n = 0; n < 4; n++) { const x = 790 + n * 34, y = BY0 - 14 + (n % 2) * 4; ctx.fillRect(x, y, 28, 24); ctx.strokeRect(x, y, 28, 24); }
+      ctx.fillStyle = '#1b2a35'; ctx.font = '600 16px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Glace (pôle)', 856, 140);
+    }
+    // ventilateur et souffle
+    if (f !== 0) {
+      const xf = f > 0 ? 330 : 670, yf = 70, s = Math.sign(f);
+      ctx.save(); ctx.translate(xf, yf);
+      ctx.fillStyle = '#5b6b78'; ctx.fillRect(-6, 0, 12, 60);
+      ctx.rotate(t / 1000 * 6 * Math.abs(f));
+      ctx.fillStyle = '#9fb3c2';
+      for (let a = 0; a < 3; a++) { ctx.rotate(2 * Math.PI / 3); ctx.beginPath(); ctx.ellipse(0, -16, 8, 16, 0, 0, 7); ctx.fill(); }
+      ctx.restore();
+      ctx.fillStyle = '#334'; ctx.beginPath(); ctx.arc(xf, yf, 6, 0, 7); ctx.fill();
+      ctx.fillStyle = '#1b2a35'; ctx.font = '600 16px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Ventilateur (vent)', xf, 24);
+      // flèches d'air
+      ctx.strokeStyle = 'rgba(80,110,140,.7)'; ctx.lineWidth = 2.5;
+      const L0 = 40, per = 120, dec = (t / 1000 * 60 * Math.abs(f)) % per;
+      for (let y of [BY0 - 22, BY0 - 40]) {
+        for (let x = 0; x < 900; x += per) {
+          let xa = s > 0 ? 360 + x + dec : 640 - x - dec;
+          if (xa < BX0 + 10 || xa > BX1 - 10) continue;
+          ctx.beginPath(); ctx.moveTo(xa, y); ctx.lineTo(xa + s * L0, y);
+          ctx.lineTo(xa + s * (L0 - 8), y - 6); ctx.moveTo(xa + s * L0, y); ctx.lineTo(xa + s * (L0 - 8), y + 6); ctx.stroke();
+        }
+      }
+    }
+  }
+
+  function dessinerCloison(t) {
+    if (mode !== 'cloison') return;
+    if (cloisonPartie) {
+      const a = Math.min(1, (t - anim) / 700);
+      cloisonY = a * 420;
+      if (a >= 1) return;
+    }
+    const x = (BX0 + BX1) / 2;
+    ctx.fillStyle = '#7d8b96'; ctx.fillRect(x - 5, BY0 - 50 - cloisonY, 10, BY1 - BY0 + 54);
+    ctx.fillStyle = '#5b6b78'; ctx.fillRect(x - 14, BY0 - 58 - cloisonY, 28, 12);
+  }
+
+  function dessinerThermometre() {
+    const bx = px(thermo.x), bz = pz(thermo.z);
+    const haut = 150;
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.strokeStyle = '#3a4650'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(bx - 6, bz - haut, 12, haut, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(bx, bz, 9, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillRect(bx - 2.5, bz - haut + 20, 5, haut - 22);
+    // étiquette au-dessus du thermomètre
+    const t = thermo.z <= 0.12 ? temperatureEn(thermo.x, thermo.z) : null;
+    const txt = t == null ? '--' : nombreFR(t) + ' °C';
+    ctx.font = '700 20px Segoe UI, sans-serif';
+    const lw = ctx.measureText(txt).width + 18;
+    let lx = bx - lw / 2, ly = bz - haut - 34;
+    if (lx < 4) lx = 4; if (lx + lw > LW - 4) lx = LW - 4 - lw; if (ly < 4) ly = 4;
+    ctx.fillStyle = '#0b3954'; ctx.beginPath(); ctx.roundRect(lx, ly, lw, 30, 6); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(txt, lx + 9, ly + 22);
+    ctx.fillStyle = '#5b6b78'; ctx.font = '13px Segoe UI, sans-serif';
+    ctx.fillText('thermomètre (déplace-le)', Math.min(Math.max(4, bx + 12), LW - 160), Math.max(16, bz - haut + 14));
+  }
+
+  function dessinerLegende() {
+    ctx.textAlign = 'left'; ctx.font = '14px Segoe UI, sans-serif'; ctx.fillStyle = '#1b2a35';
+    // échelle
+    const cm5 = 5 / 30 * (BX1 - BX0);
+    ctx.strokeStyle = '#1b2a35'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(BX1 - cm5, 12); ctx.lineTo(BX1, 12); ctx.moveTo(BX1 - cm5, 6); ctx.lineTo(BX1 - cm5, 18); ctx.moveTo(BX1, 6); ctx.lineTo(BX1, 18); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillText('5 cm', BX1 - cm5 / 2, 34);
+    if (vue === 'temperature') {
+      const x0 = 560, w = 220;
+      for (let i = 0; i < w; i++) { const c = couleurT(i / w * 60); ctx.fillStyle = `rgb(${c})`; ctx.fillRect(x0 + i, 6, 1.5, 14); }
+      ctx.strokeStyle = '#3a4650'; ctx.lineWidth = 1; ctx.strokeRect(x0, 6, w, 14);
+      ctx.fillStyle = '#1b2a35';
+      for (const v of [0, 20, 40, 60]) ctx.fillText(v + ' °C', x0 + v / 60 * w, 36);
+    }
+  }
+
+  function dessiner(t) {
+    sc.debut();
+    // bac
+    ctx.fillStyle = '#f9fbfd'; ctx.fillRect(BX0 - 14, BY0 - 50, BX1 - BX0 + 28, BY1 - BY0 + 64);
+    if (rendreChamp()) {
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(fond, BX0, BY0, BX1 - BX0, BY1 - BY0);
+    } else {
+      ctx.fillStyle = `rgb(${EAU})`; ctx.fillRect(BX0, BY0, BX1 - BX0, BY1 - BY0);
+      ctx.fillStyle = '#5b6b78'; ctx.font = '18px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Préparation du bac…', (BX0 + BX1) / 2, (BY0 + BY1) / 2);
+    }
+    dessinerGrains();
+    // parois de verre
+    ctx.strokeStyle = '#6b7d8a'; ctx.lineWidth = 6; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(BX0 - 3, BY0 - 50); ctx.lineTo(BX0 - 3, BY1 + 3); ctx.lineTo(BX1 + 3, BY1 + 3); ctx.lineTo(BX1 + 3, BY0 - 50); ctx.stroke();
+    ctx.strokeStyle = 'rgba(11,57,84,.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(BX0, BY0); ctx.lineTo(BX1, BY0); ctx.stroke();
+    dessinerCloison(t);
+    dessinerGobelet(t);
+    dessinerVent(t);
+    dessinerLegende();
+    dessinerThermometre();
+    // chronomètre : temps calculé depuis le début de l'expérience
+    if (image) chrono.textContent = nombreFR(image.temps) + ' s';
+  }
+
+  let raf = 0;
+  function boucle(t) { dessiner(t); raf = requestAnimationFrame(boucle); }
+  raf = requestAnimationFrame(boucle);
+
+  // ---------- thermomètre : glisser à la souris ou au doigt ----------
+  function surThermo(x, y) {
+    const bx = px(thermo.x), bz = pz(thermo.z);
+    return x > bx - 22 && x < bx + 22 && y > bz - 190 && y < bz + 16;
+  }
+  sc.cv.addEventListener('pointerdown', (e) => {
+    const [x, y] = sc.versScene(e.clientX, e.clientY);
+    if (surThermo(x, y)) { glisse = { dx: px(thermo.x) - x, dy: pz(thermo.z) - y }; sc.cv.setPointerCapture(e.pointerId); e.preventDefault(); }
+  });
+  sc.cv.addEventListener('pointermove', (e) => {
+    const [x, y] = sc.versScene(e.clientX, e.clientY);
+    if (glisse) {
+      const X = x + glisse.dx, Y = y + glisse.dy;
+      thermo.x = Math.max(0.003, Math.min(0.297, (X - BX0) / (BX1 - BX0) * 0.30));
+      thermo.z = Math.max(0.002, Math.min(0.118, (BY1 - Y) / (BY1 - BY0) * 0.12));
+    } else sc.cv.style.cursor = surThermo(x, y) ? 'grab' : 'default';
+  });
+  const lacher = () => { glisse = false; };
+  sc.cv.addEventListener('pointerup', lacher);
+  sc.cv.addEventListener('pointercancel', lacher);
+
+  return {
+    detruire() {
+      cancelAnimationFrame(raf);
+      if (worker) { worker.postMessage({ type: 'arret' }); worker.terminate(); }
+      sc.arreter();
+    },
+  };
+}
