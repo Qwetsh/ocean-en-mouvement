@@ -1,12 +1,14 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131737';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131747';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
 const COULEURS = {
   rouge: [214, 40, 40], bleu: [29, 95, 209], vert: [42, 157, 75], jaune: [233, 178, 0],
 };
+const NOMS = Object.keys(COULEURS);          // ordre = numéro du champ de colorant dans le moteur
 const EAU = [228, 241, 250];
+const MAX_GOBELETS = 5;
 const GRILLES = {
   fine: { nx: 200, nz: 80, dt: 0.025 },
   moyenne: { nx: 150, nz: 60, dt: 0.03 },
@@ -44,6 +46,8 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
   let cloisonY = 0, cloisonPartie = false, anim = 0;
   let thermo = { x: mode === 'cloison' ? 0.22 : 0.20, z: 0.105 };   // bulbe (m)
   let glisse = false, departVerse = null, versementEnCours = false;
+  // plusieurs gobelets : endroit choisi (m, null = à gauche), nombre versé, réglages du gobelet en cours
+  let xVerse = null, nbGob = 0, gobEnCours = null, placer = false;
   let traces = null;
   const fond = document.createElement('canvas');
   const fctx = fond.getContext('2d');
@@ -119,6 +123,9 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
   // il est seulement plus lent, et le chronomètre (temps simulé) reste juste.
   const ORDRE = ['fine', 'moyenne', 'grosse'];
   let grilleActuelle = null, lent = 0, dernierN = 0;
+const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
+  notePlein.style.display = 'none';
+  if (mode === 'verser') extra.append(notePlein);
   const noteLent = el('p', { class: 'note-lent' }, T('bac.lent'));
   noteLent.style.display = 'none';
   extra.append(noteLent);
@@ -157,6 +164,7 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     image = null; traces = null; departVerse = null; versementEnCours = false;
     if (mode === 'verser') {
       envoyer({ type: 'remplir', T0: 20 }); envoyer({ type: 'pause', on: true }); enPause = true;
+      nbGob = 0; gobEnCours = null; notePlein.style.display = 'none';
       btnVerser.disabled = false; curseurGob.input.disabled = false;
     } else if (mode === 'cloison') {
       cloisonPartie = false; cloisonY = 0;
@@ -182,9 +190,12 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     envoyer({ type: 'retirer' }); envoyer({ type: 'pause', on: fige }); enPause = false;
   }
   function verser() {
+    if (versementEnCours || nbGob >= MAX_GOBELETS) return;
     btnVerser.disabled = true; curseurGob.input.disabled = true;
+    nbGob++;
+    gobEnCours = { couleur, T: Tgob, sale, vite, x: xEffectif(vite) };
     versementEnCours = true; departVerse = performance.now();
-    envoyer({ type: 'verser', T: Tgob, S: sale ? 35 : 0, vite, volume: 400 });
+    envoyer({ type: 'verser', T: Tgob, S: sale ? 35 : 0, vite, volume: 400, x: gobEnCours.x, c: NOMS.indexOf(couleur) });
     envoyer({ type: 'pause', on: fige }); enPause = false;
   }
 
@@ -220,20 +231,35 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     if (fond.width !== fnx || fond.height !== fnz) { fond.width = fnx; fond.height = fnz; imgData = fctx.createImageData(fnx, fnz); }
     const d = imgData.data;
     if (vue === 'colorant') {
-      let c1, c0;
-      if (mode === 'cloison') { c1 = couleurDye(couleurG); c0 = couleurDye(couleurD); }
-      else { c1 = couleurDye(couleur); c0 = EAU; }
-      const lut = new Uint8Array(256 * 3);
-      for (let n = 0; n < 256; n++) {
-        const a = n / 255;
-        for (let j = 0; j < 3; j++) lut[3 * n + j] = c0[j] + (c1[j] - c0[j]) * a;
-      }
-      const dye = image.dye;
-      for (let k = 0; k < fnz; k++) {
-        const row = (fnz - 1 - k) * fnx;
-        for (let i = 0; i < fnx; i++) {
-          const v = dye[i + k * fnx], o = 4 * (row + i);
-          d[o] = lut[3 * v]; d[o + 1] = lut[3 * v + 1]; d[o + 2] = lut[3 * v + 2]; d[o + 3] = 255;
+      if (mode === 'cloison') {
+        const c1 = couleurDye(couleurG), c0 = couleurDye(couleurD);
+        const lut = new Uint8Array(256 * 3);
+        for (let n = 0; n < 256; n++) {
+          const a = n / 255;
+          for (let j = 0; j < 3; j++) lut[3 * n + j] = c0[j] + (c1[j] - c0[j]) * a;
+        }
+        const dye = image.dyes[0] || new Uint8Array(fnx * fnz);
+        for (let k = 0; k < fnz; k++) {
+          const row = (fnz - 1 - k) * fnx;
+          for (let i = 0; i < fnx; i++) {
+            const v = dye[i + k * fnx], o = 4 * (row + i);
+            d[o] = lut[3 * v]; d[o + 1] = lut[3 * v + 1]; d[o + 2] = lut[3 * v + 2]; d[o + 3] = 255;
+          }
+        }
+      } else {
+        // chaque gobelet garde sa couleur ; là où les eaux se mêlent, les couleurs se mélangent
+        const L = [];
+        image.dyes.forEach((f, c) => { if (f) L.push([f, COULEURS[NOMS[c]]]); });
+        for (let k = 0; k < fnz; k++) {
+          const row = (fnz - 1 - k) * fnx;
+          for (let i = 0; i < fnx; i++) {
+            const q = i + k * fnx, o = 4 * (row + i);
+            let s = 0, r = 0, g = 0, b = 0;
+            for (const [f, c] of L) { const a = f[q] / 255; if (a > 0) { s += a; r += a * c[0]; g += a * c[1]; b += a * c[2]; } }
+            if (s > 1) { r /= s; g /= s; b /= s; s = 1; }
+            const e = 1 - s;
+            d[o] = r + e * EAU[0]; d[o + 1] = g + e * EAU[1]; d[o + 2] = b + e * EAU[2]; d[o + 3] = 255;
+          }
         }
       }
     } else {
@@ -287,22 +313,40 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     for (let n = 0; n < NG; n++) ctx.fillRect(px(g[2 * n]) - 1.6, pz(g[2 * n + 1]) - 1.6, 3.2, 3.2);
   }
 
+  // endroit où tombe l'eau (m), comme le moteur le calcule
+  function xEffectif(v) {
+    const demi = v ? 0.026 : 0.0185;
+    const x = xVerse == null ? 0.008 + demi : xVerse;
+    return Math.max(0.008 + demi, Math.min(0.30 - 0.008 - demi, x));
+  }
   function dessinerGobelet(t) {
     if (mode !== 'verser') return;
-    const verse = image ? image.verse : 0;
-    const enCours = versementEnCours && image && !image.versementFini;
-    if (image && image.versementFini && versementEnCours && image.verse >= 0.99) versementEnCours = false;
-    const fini = !enCours && verse > 0.98;
-    // gobelet : droit au repos, penché pendant qu'on verse
+    const enCours = versementEnCours && !!image && image.nVerse === nbGob && !image.versementFini;
+    if (versementEnCours && image && image.nVerse === nbGob && image.versementFini) {
+      versementEnCours = false;
+      if (nbGob < MAX_GOBELETS) { btnVerser.disabled = false; curseurGob.input.disabled = false; }
+      else notePlein.style.display = '';
+    }
+    const attente = versementEnCours && !enCours;            // message envoyé, pas encore commencé
+    const verse = enCours && image ? image.verse : 0;
+    const g = (enCours || attente) && gobEnCours ? gobEnCours : { couleur, T: Tgob, sale, vite, x: xEffectif(vite) };
+    // le filet d'eau tombe en X : gobelet droit au repos (centre X + 7), penché pendant qu'on verse (X + 47)
+    const X = px(g.x);
+    if (!enCours) {
+      // repère de l'endroit choisi, à la surface
+      ctx.fillStyle = 'rgba(11,57,84,.75)';
+      ctx.beginPath(); ctx.moveTo(X - 9, BY0 - 14); ctx.lineTo(X + 9, BY0 - 14); ctx.lineTo(X, BY0 - 3); ctx.closePath(); ctx.fill();
+    }
     const ang = enCours ? -1.9 : 0;
-    const cx = enCours ? 190 : 150, cy = enCours ? 96 : 92;
+    const cx = enCours ? X + 47 : X + 7, cy = enCours ? 96 : 92;
     const w = 70, h = 90;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(ang);
-    const reste = fini ? 0 : 1 - verse;
+    const plein = nbGob >= MAX_GOBELETS && !versementEnCours;
+    const reste = plein ? 0 : 1 - verse;
     if (reste > 0.01) {
-      const c = COULEURS[couleur];
+      const c = COULEURS[g.couleur];
       ctx.fillStyle = `rgb(${c})`;
       const hy = h * 0.85 * reste;
       ctx.beginPath(); ctx.moveTo(-w / 2 + 8 * (1 - hy / h), h / 2 - hy); ctx.lineTo(-w / 2 + 8, h / 2); ctx.lineTo(w / 2 - 8, h / 2); ctx.lineTo(w / 2 - 8 * (1 - hy / h), h / 2 - hy); ctx.closePath(); ctx.fill();
@@ -314,15 +358,20 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     const bx = cx + (-w / 2) * Math.cos(ang) - (-h / 2) * Math.sin(ang);
     const by = cy + (-w / 2) * Math.sin(ang) + (-h / 2) * Math.cos(ang);
     if (enCours) {
-      const c = COULEURS[couleur];
-      ctx.strokeStyle = `rgba(${c},.9)`; ctx.lineWidth = vite ? 14 : 5; ctx.lineCap = 'round';
+      const c = COULEURS[g.couleur];
+      ctx.strokeStyle = `rgba(${c},.9)`; ctx.lineWidth = g.vite ? 14 : 5; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(bx, by);
       ctx.quadraticCurveTo(bx - 14, by + 10, bx - 16 + Math.sin(t / 80) * 1.5, BY0 + 2); ctx.stroke();
     }
-    // étiquette du gobelet
-    ctx.fillStyle = '#1b2a35'; ctx.font = '600 17px Segoe UI, sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText('Gobelet : 400 mL', 250, 62);
-    ctx.fillText(Tgob + ' °C' + (sale ? ', eau salée' : ''), 250, 84);
+    // étiquette du gobelet, à côté de lui (à droite, ou à gauche s'il est trop à droite)
+    ctx.fillStyle = '#1b2a35'; ctx.font = '600 17px Segoe UI, sans-serif';
+    const aDroite = cx + 60 + 190 < LW;
+    ctx.textAlign = aDroite ? 'left' : 'right';
+    const ex = aDroite ? cx + 60 : cx - 60;
+    ctx.fillText('Gobelet : 400 mL', ex, 62);
+    ctx.fillText(g.T + ' °C' + (g.sale ? ', eau salée' : ''), ex, 84);
+    ctx.font = '14px Segoe UI, sans-serif'; ctx.fillStyle = '#5b6b78';
+    ctx.fillText('Gobelets versés : ' + nbGob + ' sur ' + MAX_GOBELETS, ex, 104);
   }
 
   function dessinerVent(t) {
@@ -453,9 +502,17 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     const bx = px(thermo.x), bz = pz(thermo.z);
     return x > bx - 22 && x < bx + 22 && y > bz - 190 && y < bz + 16;
   }
+  // ---------- étape 1 : choisir où verser, en touchant le bac ou en faisant glisser le gobelet ----------
+  function zoneVerser(x, y) { return mode === 'verser' && x > BX0 - 10 && x < BX1 + 10 && y > 30 && y < BY1; }
+  function choisirEndroit(x) { xVerse = Math.max(0, Math.min(0.30, (x - BX0) / (BX1 - BX0) * 0.30)); }
   sc.cv.addEventListener('pointerdown', (e) => {
     const [x, y] = sc.versScene(e.clientX, e.clientY);
     if (surThermo(x, y)) { glisse = { dx: px(thermo.x) - x, dy: pz(thermo.z) - y }; sc.cv.setPointerCapture(e.pointerId); e.preventDefault(); }
+    else if (zoneVerser(x, y) && !versementEnCours) {
+      placer = true; choisirEndroit(x);
+      try { sc.cv.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
+      e.preventDefault();
+    }
   });
   sc.cv.addEventListener('pointermove', (e) => {
     const [x, y] = sc.versScene(e.clientX, e.clientY);
@@ -463,9 +520,11 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
       const X = x + glisse.dx, Y = y + glisse.dy;
       thermo.x = Math.max(0.003, Math.min(0.297, (X - BX0) / (BX1 - BX0) * 0.30));
       thermo.z = Math.max(0.002, Math.min(0.118, (BY1 - Y) / (BY1 - BY0) * 0.12));
-    } else sc.cv.style.cursor = surThermo(x, y) ? 'grab' : 'default';
+    } else if (placer) {
+      if (!versementEnCours) choisirEndroit(x);
+    } else sc.cv.style.cursor = surThermo(x, y) ? 'grab' : (zoneVerser(x, y) && !versementEnCours ? 'pointer' : 'default');
   });
-  const lacher = () => { glisse = false; };
+  const lacher = () => { glisse = false; placer = false; };
   sc.cv.addEventListener('pointerup', lacher);
   sc.cv.addEventListener('pointercancel', lacher);
 

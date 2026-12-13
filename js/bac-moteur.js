@@ -32,7 +32,11 @@ function creerBac(opt) {
   const bx = new Float64Array(N), bz = new Float64Array(N);   // points d'arrivée (arrière)
   const t1 = new Float64Array(N), t2 = new Float64Array(N);
   const DF = 2, fnx = NX * DF + 1, fnz = NZ * DF + 1, FN = fnx * fnz;
-  const dye = new Float32Array(FN), dyeT = new Float32Array(FN);
+  // colorant : un champ par couleur de gobelet (0 rouge, 1 bleu, 2 vert, 3 jaune) ; « dye » = champ 0
+  const NCOUL = 4;
+  const dyes = [], dyesT = [], actif = [false, false, false, false];
+  for (let c = 0; c < NCOUL; c++) { dyes.push(new Float32Array(FN)); dyesT.push(new Float32Array(FN)); }
+  const dye = dyes[0];
   const fineCell = (dx / DF) * (dz / DF);
 
   // --- Poisson : lap psi = w, psi = 0 au bord
@@ -126,7 +130,9 @@ function creerBac(opt) {
     f.set(t2);
   }
   function transporterColorant() {
-    // déplacement interpolé depuis la grille de calcul
+    // déplacement interpolé depuis la grille de calcul, appliqué à chaque couleur présente
+    const L = []; for (let c = 0; c < NCOUL; c++) if (actif[c]) L.push(c);
+    if (!L.length) return;
     for (let k = 0; k < fnz; k++) {
       const z = k / DF;
       for (let i = 0; i < fnx; i++) {
@@ -134,10 +140,14 @@ function creerBac(opt) {
         const X = echant(fx, x, z) * DF, Z = echant(fz, x, z) * DF;
         let ii = X | 0, kk = Z | 0; if (ii > fnx - 2) ii = fnx - 2; if (kk > fnz - 2) kk = fnz - 2;
         const ax = X - ii, az = Z - kk, q = ii + kk * fnx;
-        dyeT[i + k * fnx] = (dye[q] * (1 - ax) + dye[q + 1] * ax) * (1 - az) + (dye[q + fnx] * (1 - ax) + dye[q + fnx + 1] * ax) * az;
+        const a = (1 - ax) * (1 - az), b = ax * (1 - az), cc = (1 - ax) * az, d = ax * az;
+        for (const c of L) {
+          const f = dyes[c];
+          dyesT[c][i + k * fnx] = f[q] * a + f[q + 1] * b + f[q + fnx] * cc + f[q + fnx + 1] * d;
+        }
       }
     }
-    dye.set(dyeT);
+    for (const c of L) dyes[c].set(dyesT[c]);
   }
   function diffuser(f, coef) {
     if (coef <= 0) return;
@@ -161,12 +171,13 @@ function creerBac(opt) {
   const etat = {
     temps: 0,
     T0: 20,
-    verse: null,      // { T, S, vite, cible (m2), fait (m2), x0, x1, z0, taux, jet }
+    verse: null,      // { T, S, c, vite, duree (s), ecoule (s), x0, x1, z0, taux, pousse, sens }
     vent: 0,          // force du vent : -3..3 (signe = sens ; + vers la droite)
     glace: false, lampe: false,
     cloison: false,   // cloison en place (le calcul est figé)
     salinite: false,
     agitation: 0,
+    nVerse: 0,        // numéro du gobelet en cours (repart de 0 quand on remplit le bac)
   };
   function lisse(e) { return e <= 0 ? 0 : e >= 1 ? 1 : e * e * (3 - 2 * e); }
   let rnd = 12345;
@@ -178,8 +189,9 @@ function creerBac(opt) {
   function semerGrains() { for (let n = 0; n < NG; n++) { gx[n] = (0.01 + 0.98 * alea()) * L; gz[n] = (0.01 + 0.98 * alea()) * H; } }
 
   function remplir(T0) {
-    etat.T0 = T0; etat.temps = 0; etat.verse = null; etat.agitation = 0; etat.cloison = false; etat.salinite = false;
-    w.fill(0); psi.fill(0); u.fill(0); v.fill(0); S.fill(0); dye.fill(0); T.fill(T0);
+    etat.T0 = T0; etat.temps = 0; etat.verse = null; etat.nVerse = 0; etat.agitation = 0; etat.cloison = false; etat.salinite = false;
+    w.fill(0); psi.fill(0); u.fill(0); v.fill(0); S.fill(0); T.fill(T0);
+    for (let c = 0; c < NCOUL; c++) { dyes[c].fill(0); actif[c] = false; }
     semerGrains();
   }
   function cloison(TG, TD, SG, SD) {
@@ -193,25 +205,35 @@ function creerBac(opt) {
       const x = (i / DF) * dx;
       dye[i + k * fnx] = x < L / 2 - 1e-9 ? 1 : (Math.abs(x - L / 2) < 1e-9 ? 0.5 : 0);
     }
+    actif[0] = true;
     etat.cloison = true;
   }
-  // verser un gobelet (volume en mL) à gauche
+  // verser un gobelet de 400 mL ; p.x = endroit où tombe l'eau (m, à gauche par défaut), p.c = couleur
+  // Durée fixe, calée sur l'ancien décompte au colorant (doux : 15 à 18 s, vite : 2 à 3,5 s).
   function verser(p) {
     const vite = !!p.vite;
-    const cible = (p.volume || 400) * 1e-6 / LARGEUR;     // aire versée (m2) dans la coupe
+    const c = Math.max(0, Math.min(NCOUL - 1, p.c | 0));
+    const demi = vite ? 0.026 : 0.0185;
+    let xc = p.x == null ? 0.008 + demi : p.x;
+    xc = Math.max(0.008 + demi, Math.min(L - 0.008 - demi, xc));
+    // près d'une paroi, l'eau arrive avec un peu d'élan vers le milieu du bac ; au milieu, pas d'élan
+    const sens = xc < 0.07 ? 1 : xc > L - 0.07 ? -1 : 0;
+    actif[c] = true;
+    etat.nVerse++;
     etat.verse = {
-      T: p.T, S: p.S || 0, vite, cible, fait: 0,
-      x0: 0.008, x1: vite ? 0.06 : 0.045,
+      T: p.T, S: p.S || 0, c, vite, duree: vite ? 2.7 : 16, ecoule: 0,
+      xc, x0: xc - demi, x1: xc + demi,
       z0: vite ? H - 0.06 : H - 0.015,
       taux: vite ? 3 : 4,
-      pousse: vite ? 0 : 0.004,
+      pousse: vite || !sens ? 0 : 0.004, sens,
     };
     if (vite) etat.agitation = 1;
   }
 
   function forcages() {
     const vs = etat.verse;
-    if (vs && vs.fait < vs.cible) {
+    if (vs && vs.ecoule < vs.duree) {
+      vs.ecoule += dt;
       const r = Math.min(1, vs.taux * dt);
       for (let k = 0; k < nz; k++) {
         const z = k * dz; if (z < vs.z0) continue;
@@ -221,23 +243,24 @@ function creerBac(opt) {
           T[p] += r * (vs.T - T[p]); S[p] += r * (vs.S - S[p]);
         }
       }
-      let ajout = 0;
+      // l'eau du gobelet remplace l'eau du bac : sa couleur monte, les autres couleurs baissent
+      const fc = dyes[vs.c];
       for (let k = 0; k < fnz; k++) {
         const z = (k / DF) * dz; if (z < vs.z0) continue;
         for (let i = 0; i < fnx; i++) {
           const x = (i / DF) * dx; if (x < vs.x0 || x > vs.x1) continue;
-          const q = i + k * fnx, d = r * (1 - dye[q]);
-          dye[q] += d; ajout += d;
+          const q = i + k * fnx;
+          for (let c = 0; c < NCOUL; c++) if (actif[c]) dyes[c][q] -= r * dyes[c][q];
+          fc[q] += r;
         }
       }
-      vs.fait += ajout * fineCell;
       if (vs.pousse > 0) {
         // l'eau versée arrive avec un peu d'élan vers le milieu du bac
         for (let k = 1; k < nz - 1; k++) {
           const z = k * dz; if (z < vs.z0 - 2 * dz) continue;
-          const dF = vs.pousse * (lisse((z + dz - vs.z0) / 0.004) - lisse((z - dz - vs.z0) / 0.004)) / (2 * dz);
+          const dF = vs.sens * vs.pousse * (lisse((z + dz - vs.z0) / 0.004) - lisse((z - dz - vs.z0) / 0.004)) / (2 * dz);
           for (let i = 1; i < nx - 1; i++) {
-            const x = i * dx; if (x > vs.x1 + 0.02) continue;
+            const x = i * dx; if (vs.sens > 0 ? x > vs.x1 + 0.02 : x < vs.x0 - 0.02) continue;
             w[i + k * nx] += dt * dF;
           }
         }
@@ -251,7 +274,7 @@ function creerBac(opt) {
       const enCours = vs && !vs.fini && vs.vite;
       if (enCours) {
         for (let n = 0; n < 3; n++) {
-          const xc = 0.01 + 0.07 * alea(), zc = H - 0.065 * alea();
+          const xc = Math.max(0.01, Math.min(L - 0.01, vs.xc - 0.035 + 0.07 * alea())), zc = H - 0.065 * alea();
           const sgn = alea() < 0.5 ? -1 : 1, A = 60 * sgn * (0.5 + alea()), r2 = 0.005 * 0.005;
           const i0 = Math.max(1, ((xc - 0.012) / dx) | 0), i1 = Math.min(nx - 2, ((xc + 0.012) / dx) | 0);
           const k0 = Math.max(1, ((zc - 0.012) / dz) | 0), k1 = Math.min(nz - 2, ((zc + 0.012) / dz) | 0);
@@ -347,7 +370,7 @@ function creerBac(opt) {
   semerGrains();
   return {
     NX, NZ, nx, nz, L, H, dx, dz, dt, DF, fnx, fnz, LARGEUR,
-    T, S, dye, u, v, gx, gz, NG, etat,
+    T, S, dye, dyes, actif, u, v, gx, gz, NG, etat,
     remplir, cloison, verser, pas: pasComplet,
     retirerCloison() { etat.cloison = false; },
     temperature(xm, zm) { return echant(T, xm / dx, zm / dz); },

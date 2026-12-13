@@ -49,7 +49,7 @@ Ce que la simulation simplifie
 Étape 1 : verser de l'eau dans le bac
 
 [courants.1.consigne]
-Le bac contient de l'eau à 20 °C. Règle le gobelet, puis verse-le à gauche du bac.
+Le bac contient de l'eau à 20 °C. Règle le gobelet, puis verse-le à gauche du bac. Pour verser ailleurs, touche le bac à l'endroit choisi. Tu peux verser plusieurs gobelets à la suite.
 
 [courants.1.questions]
 1. **Avant de verser** : d'après toi, où ira de l'eau à 40 °C versée dans de l'eau à 20 °C ? Écris ton hypothèse.
@@ -63,6 +63,7 @@ Le bac contient de l'eau à 20 °C. Règle le gobelet, puis verse-le à gauche d
 - Le bac est vu de côté, comme une tranche : le calcul est fait en deux dimensions.
 - Le colorant suit l'eau sans s'étaler tout seul. Dans un vrai bac, il s'étale aussi un peu.
 - « Verser vite » est imité : dans un vrai bac, l'eau tourbillonne dans tous les sens.
+- Le niveau de l'eau ne monte pas quand on verse. Dans un vrai bac, il monterait d'environ 1,3 cm par gobelet.
 - Les vitesses de l'eau sont calculées et sont proches de celles d'un vrai bac.
 
 [courants.2.onglet]
@@ -233,6 +234,9 @@ Quand les océans se réchauffent, le seuil de naissance monte aussi : l'air des
 - Le réchauffement est ajouté partout de la même façon. En réalité, il est plus fort à certains endroits.
 - Le seuil de naissance monte avec la température des tropiques : c'est pour cela que la simulation ne fait pas naître plus de cyclones.
 - Dans la simulation, chaque degré de plus donne environ 2,5 % de vent en plus. C'est une moyenne des prévisions des scientifiques (environ 5 % pour 2 °C), qui reste incertaine.
+
+[bac.plein]
+Tu as versé 5 gobelets : le bac est plein. Appuie sur « Recommencer » pour le vider et refaire une expérience.
 
 [bac.lent]
 Cet ordinateur calcule un peu lentement. Au prochain « Recommencer », le bac passera en version plus simple et plus fluide. Les mesures restent justes : le chronomètre compte le temps du bac.

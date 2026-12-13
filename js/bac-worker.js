@@ -16,20 +16,23 @@ function pasDuBac() { bac.pas(); if (freinMs) { const f = performance.now() + fr
 function envoyer() {
   if (!bac) return;
   const FN = bac.fnx * bac.fnz;
-  const dye = new Uint8Array(FN);
-  for (let q = 0; q < FN; q++) {
-    const d = bac.dye[q];
-    dye[q] = d <= 0 ? 0 : d >= 1 ? 255 : (d * 255 + 0.5) | 0;
+  // une image de colorant par couleur présente (null sinon)
+  const dyes = [], transferts = [];
+  for (let c = 0; c < bac.dyes.length; c++) {
+    if (!bac.actif[c]) { dyes.push(null); continue; }
+    const f = bac.dyes[c], o = new Uint8Array(FN);
+    for (let q = 0; q < FN; q++) { const d = f[q]; o[q] = d <= 0 ? 0 : d >= 1 ? 255 : (d * 255 + 0.5) | 0; }
+    dyes.push(o); transferts.push(o.buffer);
   }
   const T = new Float32Array(bac.T);
   const gr = new Float32Array(2 * bac.NG);
   for (let n = 0; n < bac.NG; n++) { gr[2 * n] = bac.gx[n]; gr[2 * n + 1] = bac.gz[n]; }
   const vs = bac.etat.verse;
   postMessage({
-    type: 'image', temps: bac.etat.temps, dye, T, grains: gr,
-    verse: vs ? Math.min(1, vs.fait / vs.cible) : 0, versementFini: !vs || !!vs.fini || vs.fait >= vs.cible,
-    cloison: bac.etat.cloison, msParPas, ratio, ratioN, pause,
-  }, [dye.buffer, T.buffer, gr.buffer]);
+    type: 'image', temps: bac.etat.temps, dyes, T, grains: gr,
+    verse: vs ? Math.min(1, vs.ecoule / vs.duree) : 0, versementFini: !vs || !!vs.fini || vs.ecoule >= vs.duree,
+    cloison: bac.etat.cloison, nVerse: bac.etat.nVerse, msParPas, ratio, ratioN, pause,
+  }, [...transferts, T.buffer, gr.buffer]);
 }
 
 function boucle() {
