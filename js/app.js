@@ -1,10 +1,10 @@
 // Application « Océan en mouvement » : chargement, accueil, missions et étapes.
-import { lireTextes, enHTML, remplacer } from './textes.js?v=202612140023';
-import { sceneBac } from './scene-bac.js?v=202612140023';
-import { sceneBrest } from './scene-brest.js?v=202612140023';
-import { sceneOceans } from './scene-oceans.js?v=202612140023';
-import { sceneCyclone } from './scene-cyclone.js?v=202612140023';
-import { sceneFlorence } from './scene-florence.js?v=202612140023';
+import { lireTextes, enHTML, remplacer } from './textes.js?v=202612140041';
+import { sceneBac } from './scene-bac.js?v=202612140041';
+import { sceneBrest } from './scene-brest.js?v=202612140041';
+import { sceneOceans } from './scene-oceans.js?v=202612140041';
+import { sceneCyclone } from './scene-cyclone.js?v=202612140041';
+import { sceneFlorence } from './scene-florence.js?v=202612140041';
 
 const app = document.getElementById('app');
 
@@ -28,19 +28,19 @@ async function charger() {
   const txt = (u) => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.text(); });
   const bin = (u) => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }).then(b => new Uint8Array(b));
   const [textes, valeurs, terres, florence, m01, m02, m08, m09, moteur, worker] = await Promise.all([
-    txt('contenu/textes.txt?v=202612140023').then(lireTextes),
-    txt('donnees/valeurs.json?v=202612140023').then(JSON.parse),
-    txt('donnees/terres.json?v=202612140023').then(JSON.parse),
-    txt('donnees/florence.json?v=202612140023').then(JSON.parse),
-    bin('donnees/sst_m01.bin?v=202612140023'), bin('donnees/sst_m02.bin?v=202612140023'), bin('donnees/sst_m08.bin?v=202612140023'), bin('donnees/sst_m09.bin?v=202612140023'),
-    txt('js/bac-moteur.js?v=202612140023'), txt('js/bac-worker.js?v=202612140023'),
+    txt('contenu/textes.txt?v=202612140041').then(lireTextes),
+    txt('donnees/valeurs.json?v=202612140041').then(JSON.parse),
+    txt('donnees/terres.json?v=202612140041').then(JSON.parse),
+    txt('donnees/florence.json?v=202612140041').then(JSON.parse),
+    bin('donnees/sst_m01.bin?v=202612140041'), bin('donnees/sst_m02.bin?v=202612140041'), bin('donnees/sst_m08.bin?v=202612140041'), bin('donnees/sst_m09.bin?v=202612140041'),
+    txt('js/bac-moteur.js?v=202612140041'), txt('js/bac-worker.js?v=202612140041'),
   ]);
   // le fil de calcul du bac est fabriqué ici, sans nouveau téléchargement
   const code = moteur + '\n' + worker.replace(/importScripts\([^)]*\);?/, '');
   const workerURL = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
   // photo de Florence : chargée d'avance
   const photo = new Image();
-  photo.src = 'images/florence-iss.jpg?v=202612140023';
+  photo.src = 'images/florence-iss.jpg?v=202612140041';
   await new Promise(res => { photo.onload = photo.onerror = res; });
   // bandeau de terres pré-calculé (boîtes englobantes) pour les tests « sur terre »
   return { textes, valeurs, terres, florence, sst: { 1: m01, 2: m02, 8: m08, 9: m09 }, workerURL, photo };
@@ -83,7 +83,6 @@ function accueil() {
   app.append(el('div', { class: 'accueil' },
     el('h1', null, T('accueil.titre')),
     el('p', { class: 'sous-titre' }, T('accueil.sous-titre')),
-    el('div', { class: 'probleme' }, T('accueil.problematique')),
     el('p', { class: 'consigne' }, T('accueil.consigne')),
     el('div', { class: 'missions' }, carte('courants'), carte('cyclones')),
     el('div', { class: 'pied-prof' },
@@ -211,7 +210,10 @@ function mission(id, num, qInit) {
           cadre.append(el('div', { class: 'asavoir', html: '<p><strong>' + T('asavoir') + '</strong> : ' + enHTML(T(c + 'asavoir.' + n)).replace(/^<p>/, '') }));
         }
         if (D.textes[c + 'asavoir-replie.' + n]) {
-          cadre.append(el('details', { class: 'aide asavoir-replie' }, el('summary', null, T('asavoir')), el('div', { html: enHTML(T(c + 'asavoir-replie.' + n)) })));
+          const d = el('details', { class: 'aide asavoir-replie' }, el('summary', null, T('asavoir')), el('div', { html: enHTML(T(c + 'asavoir-replie.' + n)) }));
+          // la scène peut montrer quelque chose quand l'élève ouvre l'encadré (Brest et Québec : le Gulf Stream)
+          d.addEventListener('toggle', () => { if (d.open && sceneActive && sceneActive.asavoir) sceneActive.asavoir(n); });
+          cadre.append(d);
         }
       }
     }
@@ -222,6 +224,8 @@ function mission(id, num, qInit) {
     btnSuiv.style.visibility = derniere && num === etapes.length ? 'hidden' : '';
     btnPrec.style.visibility = i === 0 && num === 1 ? 'hidden' : '';
     defile.scrollTop = 0;
+    // la scène peut repartir de zéro à chaque question (étape du vent)
+    if (sceneActive && sceneActive.question) sceneActive.question(it && !it.bonus ? it.num : null);
   }
   btnSuiv.addEventListener('click', () => {
     if (iq < items.length - 1) montrer(iq + 1);

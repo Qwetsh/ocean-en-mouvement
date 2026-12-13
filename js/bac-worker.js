@@ -28,8 +28,14 @@ function envoyer() {
   const gr = new Float32Array(2 * bac.NG);
   for (let n = 0; n < bac.NG; n++) { gr[2 * n] = bac.gx[n]; gr[2 * n + 1] = bac.gz[n]; }
   const vs = bac.etat.verse;
+  // vitesse de l'eau de surface (m/s, + vers la droite) : moyenne du centimètre du haut, au milieu du bac
+  let su = 0, sn = 0;
+  for (let k = 0; k < bac.nz; k++) {
+    if (k * bac.dz < bac.H - 0.01) continue;
+    for (let i = 0; i < bac.nx; i++) { const x = i * bac.dx; if (x < 0.12 || x > 0.18) continue; su += bac.u[i + k * bac.nx]; sn++; }
+  }
   postMessage({
-    type: 'image', temps: bac.etat.temps, dyes, T, grains: gr,
+    type: 'image', temps: bac.etat.temps, dyes, T, grains: gr, surface: sn ? su / sn : 0,
     verse: vs ? Math.min(1, vs.ecoule / vs.duree) : 0, versementFini: !vs || !!vs.fini || vs.ecoule >= vs.duree,
     cloison: bac.etat.cloison, nVerse: bac.etat.nVerse, msParPas, ratio, ratioN, pause,
   }, [...transferts, T.buffer, gr.buffer]);

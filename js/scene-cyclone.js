@@ -10,8 +10,8 @@
 // - trajet simplifié : vers l'ouest sous les tropiques, puis vers le nord-est.
 // Bonus réchauffement : la mer est réchauffée partout de « delta » et le seuil monte d'autant ;
 // la force maximale augmente d'environ 2,5 % par degré (pas le nombre de naissances).
-import { canvasScene, curseur, bascule, nombreFR, plusOptions } from './ui.js?v=202612140023';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstMer, creerTestTerre, categorie, spirale } from './carte.js?v=202612140023';
+import { canvasScene, curseur, bascule, nombreFR, plusOptions } from './ui.js?v=202612140041';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstMer, creerTestTerre, categorie, spirale } from './carte.js?v=202612140041';
 
 const REG = { lon0: -100, lon1: 20, lat0: -25, lat1: 60 };
 
@@ -101,9 +101,11 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     const lieu = c.nomLieu ? c.nomLieu : coord;
     const eau = d.t == null ? 'sur terre' : nombreFR(d.t) + ' °C' + (delta ? ' (+ ' + nombreFR(delta, 1) + ')' : '');
     const cat = categorie(c.Vmax);
-    const res = c.raison ? 'ne grandit pas, disparaît' : cat.n >= 1 ? 'cyclone de catégorie ' + cat.n : cat.nom.toLowerCase();
-    const ligne = el('tr', null, el('td', null, el('strong', null, lieu)), el('td', null, eau),
-      el('td', null, el('strong', null, Math.round(c.Vmax) + ' km/h')), el('td', null, res));
+    // un essai interrompu (clic ailleurs avant la fin) n'a pas de force maximale : la ligne le dit
+    const coupe = pourquoi === 'interrompu' && !c.raison;
+    const res = coupe ? 'essai interrompu' : c.raison ? 'ne grandit pas, disparaît' : cat.n >= 1 ? 'cyclone de catégorie ' + cat.n : cat.nom.toLowerCase();
+    const ligne = el('tr', { class: coupe ? 'interrompu' : '' }, el('td', null, el('strong', null, lieu)), el('td', null, eau),
+      el('td', null, coupe ? '—' : el('strong', null, Math.round(c.Vmax) + ' km/h')), el('td', null, res));
     journal.prepend(ligne);
     tableau.hidden = false; sansEssai.hidden = true;
   }

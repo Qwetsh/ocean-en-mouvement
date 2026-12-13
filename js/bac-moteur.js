@@ -290,8 +290,10 @@ function creerBac(opt) {
       for (let p = 0; p < N; p++) w[p] *= amort;
     }
     if (etat.vent !== 0) {
-      // le vent entraîne la couche de surface (force décroissante sous la surface)
-      const f0 = 0.0012 * etat.vent, del = 0.006;
+      // le vent entraîne la couche de surface (force décroissante sous la surface).
+      // Calage : au cran 3, l'eau de surface avance d'environ 4 à 5 cm/s, comme sous un ventilateur
+      // (2 à 3 % de la vitesse d'un souffle de 2 m/s) ; sans vent, environ 0,9 cm/s à 30 s.
+      const f0 = (opt.forceVent || 0.02) * etat.vent, del = 0.006;
       for (let k = 1; k < nz - 1; k++) {
         const z = k * dz;
         const dF = f0 * (Math.exp(-(H - z - dz) / del) - Math.exp(-(H - z + dz) / del)) / (2 * dz);

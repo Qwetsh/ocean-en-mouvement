@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612140023';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612140041';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -128,7 +128,7 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     btnRalenti.addEventListener('click', () => { ralenti = !ralenti; btnRalenti.classList.toggle('actif', ralenti); envoyer({ type: 'vitesse', v: ralenti ? 0.5 : 1 }); });
     opt.boite.append(btnRalenti);
   }
-  // « Figer l'image » reste en vue aux étapes 2 et 3 (la question 3 le cite) ; à l'étape 1 il va dans les options
+  // « Figer l'image » reste en vue à l'étape du vent et au bonus de la cloison (pour faire un schéma) ; à l'étape 1 il va dans les options
   if (mode === 'verser') opt.boite.append(btnFiger); else outils.append(btnFiger);
   outils.append(btnRecommencer, chrono);
   if (mode !== 'vent') opt.boite.append(vueBascule);
@@ -152,7 +152,24 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
   // il est seulement plus lent, et le chronomètre (temps simulé) reste juste.
   const ORDRE = ['fine', 'moyenne', 'grosse'];
   let grilleActuelle = null, lent = 0, dernierN = 0;
-const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
+  // étape du vent : vitesse de l'eau de surface, lissée sur environ 2,5 s de temps du bac
+  const mesureSurface = el('p', { class: 'mesure-surface' });
+  let surfLisse = null, surfTemps = 0, surfAffiche = 0;
+  if (mode === 'vent') extra.append(mesureSurface);
+  function suivreSurface(m) {
+    if (mode !== 'vent' || m.surface == null) return;
+    const d = m.temps - surfTemps;
+    if (surfLisse == null || d < 0) surfLisse = m.surface;
+    else surfLisse += (m.surface - surfLisse) * Math.min(1, d / 2.5);
+    surfTemps = m.temps;
+    const maintenant = performance.now();
+    if (maintenant - surfAffiche < 300) return;
+    surfAffiche = maintenant;
+    const txt = nombreFR(Math.abs(surfLisse) * 100);
+    const sens = txt === '0,0' ? '' : surfLisse > 0 ? T('bac.surface.droite') : T('bac.surface.gauche');
+    mesureSurface.textContent = T('bac.surface').replace('{v}', txt).replace('{sens}', sens).trim();
+  }
+  const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
   notePlein.style.display = 'none';
   if (mode === 'verser') extra.append(notePlein);
   const noteLent = el('p', { class: 'note-lent' }, T('bac.lent'));
@@ -183,7 +200,7 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     worker.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'pret') { info = m; traces = null; recommencer(); }
-      else if (m.type === 'image') { image = m; surveiller(m); }
+      else if (m.type === 'image') { image = m; surveiller(m); suivreSurface(m); }
     };
     const frein = +(new URLSearchParams(location.search).get('lent') || 0);
     worker.postMessage({ type: 'init', nx: g.nx, nz: g.nz, dt: g.dt, nu: g.nu, T0: 20, grains: g.grains || 400, frein });
@@ -192,6 +209,7 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     choixGob = choixG = choixD = null; couleursAuto();
     fige = false; btnFiger.textContent = T('bouton.figer'); btnFiger.classList.remove('actif'); bandeau.style.display = 'none';
     image = null; traces = null; departVerse = null; versementEnCours = false;
+    surfLisse = null; surfTemps = 0; surfAffiche = 0; mesureSurface.textContent = '';
     if (mode === 'verser') {
       envoyer({ type: 'remplir', T0: 20 }); envoyer({ type: 'pause', on: true }); enPause = true;
       nbGob = 0; gobEnCours = null; notePlein.style.display = 'none';
@@ -614,6 +632,12 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
   sc.cv.addEventListener('pointercancel', lacher);
 
   return {
+    // étape du vent : le bac repart de zéro à l'arrivée sur la question 3, puis sur la question 4, vent arrêté
+    question(n) {
+      if (mode !== 'vent' || (n !== 3 && n !== 4)) return;
+      curVent.fixer(0);
+      recommencer();
+    },
     detruire() {
       cancelAnimationFrame(raf);
       if (worker) { worker.postMessage({ type: 'arret' }); worker.terminate(); }

@@ -1,6 +1,6 @@
 // Étape 1 des Cyclones : la carte du monde des températures de l'eau.
-import { canvasScene, bascule, caseACocher, nombreFR } from './ui.js?v=202612140023';
-import { projection, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerSeuil, sstMer, creerTestTerre } from './carte.js?v=202612140023';
+import { canvasScene, bascule, caseACocher, nombreFR } from './ui.js?v=202612140041';
+import { projection, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerSeuil, sstMer, creerTestTerre } from './carte.js?v=202612140041';
 
 const REG = { lon0: -180, lon1: 180, lat0: -62, lat1: 66 };
 
@@ -12,7 +12,7 @@ export function sceneOceans({ zone, outils, T, D, el }) {
 
   outils.append(
     el('span', { class: 'etiquette' }, 'Mois'),
-    bascule(el, [[9, 'Septembre (été au nord)'], [2, 'Février (été au sud)']], 9, v => { mois = v; }),
+    bascule(el, [[9, 'Septembre (fin de l\'été au nord)'], [2, 'Février (fin de l\'été au sud)']], 9, v => { mois = v; }),
     caseACocher(el, "Entourer l'eau à plus de 26 °C", true, v => { seuil = v; }));
 
   const sc = canvasScene(zone, LW, LH, null);

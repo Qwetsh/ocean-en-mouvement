@@ -131,13 +131,10 @@ fabriqués dans `outils/`.
 - Vérification : vitesse du front quand on retire la cloison (eau à 40 °C dans de l'eau à 20 °C),
   4,1 à 4,2 cm/s calculés pour 4,2 cm/s prévus par la théorie (0,5 × racine(g' H)). Essai :
   `node outils/essai_bac.js cloison40`.
+- Vent (étape 2) : la poussée du vent est calée pour qu'au cran 3 l'eau de surface avance
+  d'environ 4 à 5 cm/s, comme sous un ventilateur (l'eau de surface avance à 2 ou 3 % de la vitesse
+  de l'air : un souffle de 2 m/s donne 4 à 6 cm/s). Sans vent, la surface avance d'environ
+  0,9 cm/s à 30 s (circulation due à la lampe et à la glace seules).
 - Simplifications dites à l'élève : calcul en deux dimensions, « verser vite » imité, frottement
   contre les parois avant et arrière ajouté, eau plus visqueuse à l'étape du vent pour que la
   circulation reste lisible.
-
-## Autres valeurs citées
-
-- Eau profonde : « environ 4 °C en moyenne » sous 200 m (NOAA Ocean Exploration).
-  https://oceanexplorer.noaa.gov/ocean-fact/temp-vary/
-- Gulf Stream : courant de surface poussé par les vents ; environ 6,4 km/h en moyenne, environ
-  9 km/h au plus vite (NOAA Ocean Service). https://oceanservice.noaa.gov/facts/gulfstreamspeed.html

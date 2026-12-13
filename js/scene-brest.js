@@ -1,6 +1,6 @@
-// Étape 4 des Courants : l'hiver à Brest et à Québec.
-import { canvasScene, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612140023';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612140023';
+// Étape 3 des Courants : l'hiver à Brest et à Québec.
+import { canvasScene, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612140041';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612140041';
 
 const REG = { lon0: -95, lon1: 15, lat0: 22, lat1: 68 };
 const GULF = [[-80.5, 25], [-79.6, 30], [-76, 34.5], [-71, 37.8], [-62, 40], [-50, 42], [-40, 45], [-30, 48.5], [-20, 51.5], [-12, 54.5]];
@@ -14,15 +14,16 @@ export function sceneBrest({ zone, outils, pied, T, D, el }) {
   const P = projection(REG, 0, 0, LW, LH);
   const V = D.valeurs.villes;
   const choisies = new Set();
-  let montrerLat = true, montrerGulf = true, montrerVents = true;
+  let montrerLat = true, montrerGulf = false, montrerVents = true;   // Gulf Stream : seulement avec l'« À savoir » de la question 6, ou par les options
   let air = null;
 
   const btnAir = el('button', { class: 'btn principal' }, T('bouton.air'));
   btnAir.addEventListener('click', () => { air = { t0: performance.now() }; });
   const opt = plusOptions(el, T);
+  const caseGulf = caseACocher(el, 'Gulf Stream', false, v => { montrerGulf = v; });
   opt.boite.append(
     caseACocher(el, 'Latitudes', true, v => { montrerLat = v; }),
-    caseACocher(el, 'Gulf Stream', true, v => { montrerGulf = v; }),
+    caseGulf,
     caseACocher(el, "Vents d'ouest", true, v => { montrerVents = v; }));
   outils.append(
     el('span', { class: 'etiquette' }, 'Clique sur une ville de la carte.'),
@@ -148,16 +149,17 @@ export function sceneBrest({ zone, outils, pied, T, D, el }) {
     // légende en haut à gauche : les fiches des villes ne la cachent pas
     dessinerLegendeSST(ctx, 20, 30, 270, "Température de l'eau en janvier");
     for (const id of choisies) carteVille(id);
-    if (air && t - air.t0 > 6000) {
-      ctx.save(); ctx.font = '600 16px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+    // les deux phrases s'affichent dès le clic sur « D'où vient l'air ? », pendant que les bulles avancent
+    if (air) {
+      ctx.save(); ctx.font = '600 17px Segoe UI, sans-serif'; ctx.textAlign = 'left';
       let y = 8;
       // en haut à droite : ni la légende (à gauche) ni les fiches des villes (plus bas) ne les cachent
       for (const [txt, c] of [[T('courants.3.air.brest'), '#0b6aa2'], [T('courants.3.air.quebec'), '#7a3d9a']]) {
         const w = Math.min(LW - 320, ctx.measureText(txt).width + 24), x0 = LW - 10 - w;
         ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.strokeStyle = c; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect(x0, y, w, 30, 8); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = c; ctx.fillText(txt, x0 + 12, y + 20);
-        y += 36;
+        ctx.beginPath(); ctx.roundRect(x0, y, w, 32, 8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = c; ctx.fillText(txt, x0 + 12, y + 22);
+        y += 38;
       }
       ctx.restore();
     }
@@ -180,5 +182,8 @@ export function sceneBrest({ zone, outils, pied, T, D, el }) {
   pied.append(el('p', { style: 'font-size:.85rem;color:#5b6b78;margin:4px 0' },
     "Air : moyennes de janvier 1991-2020 (Météo-France pour Brest, Environnement Canada pour Québec). Eau : moyennes de janvier 1991-2020 (NOAA)."));
 
-  return { detruire() { cancelAnimationFrame(raf); sc.arreter(); } };
+  return {
+    asavoir(n) { if (n === 6) { montrerGulf = true; caseGulf.input.checked = true; } },
+    detruire() { cancelAnimationFrame(raf); sc.arreter(); },
+  };
 }

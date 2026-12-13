@@ -25,7 +25,6 @@ button { cursor: pointer; touch-action: manipulation; }
 .accueil { flex: 1; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 4vh 24px 24px; background: linear-gradient(180deg, #0b3954 0%, #0b6aa2 55%, #e6f2fa 55.1%); }
 .accueil h1 { color: #fff; font-size: 2.6rem; font-size: clamp(2rem, 4vw, 3.2rem); margin: 0 0 4px; letter-spacing: .5px; }
 .accueil .sous-titre { color: #cfe6f5; font-size: 1.15rem; margin: 0 0 18px; }
-.accueil .probleme { color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3); border-radius: var(--rayon); padding: 10px 18px; max-width: 760px; text-align: center; font-size: 1.1rem; }
 .accueil .consigne { color: #e8f3fb; margin: 14px 0 22px; }
 .missions { display: flex; gap: 28px; flex-wrap: wrap; justify-content: center; }
 .carte-mission { width: min(420px, 90vw); background: #fff; border: 0; border-radius: 16px; padding: 0 0 18px; text-align: left; box-shadow: 0 8px 28px rgba(0,30,60,.25); overflow: hidden; transition: transform .15s; }
@@ -170,6 +169,15 @@ table.journal td { border-bottom: 1px solid #d3dde5; padding: 3px 4px; vertical-
 .nav-etapes { padding: 8px 14px; }
 .nav-etapes button { min-height: 44px; }
 /* étapes « faire naître » : la carte est limitée par la hauteur, le panneau peut s'élargir sans rien lui ôter */
-@media (min-width: 901px) { .etape-cyclones-2 .panneau, .etape-cyclones-4 .panneau { width: 38vw; max-width: 540px; } }
+@media (min-width: 901px) { .etape-cyclones-2 .panneau, .etape-cyclones-4 .panneau { width: 44vw; max-width: 620px; } }
 .barre { padding-top: 5px; padding-bottom: 5px; }
 table.journal td { padding: 2px 4px; }
+/* étape du vent : vitesse de l'eau de surface */
+.mesure-surface { margin: 6px 0 0; padding: 6px 10px; border-radius: 8px; background: #eaf3f9; border-left: 4px solid #1f6f9f; font-size: 1.05rem; font-weight: 700; color: #0b3954; }
+.mesure-surface:empty { display: none; }
+table.journal tr.interrompu td { color: #6b7a86; font-style: italic; }
+/* étapes « faire naître » : quatre essais et l'« À savoir » doivent tenir sous la question à 1366 x 650 */
+.etape-cyclones-2 .questions .asavoir p, .etape-cyclones-4 .questions .asavoir p { margin: 1px 0; }
+.etape-cyclones-2 table.journal td, .etape-cyclones-4 table.journal td { padding: 1px 4px; }
+.etape-cyclones-2 .simplifie, .etape-cyclones-4 .simplifie { margin-top: 4px; }
+.etape-cyclones-2 .intro-etape, .etape-cyclones-4 .intro-etape { margin-bottom: 4px; }

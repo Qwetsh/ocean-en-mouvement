@@ -1,6 +1,6 @@
 // Étape 3 des Cyclones : le vrai trajet de l'ouragan Florence (HURDAT2, NHC).
-import { canvasScene, bascule, plusOptions } from './ui.js?v=202612140023';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerJauge, categorie, spirale } from './carte.js?v=202612140023';
+import { canvasScene, bascule, plusOptions } from './ui.js?v=202612140041';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerJauge, categorie, spirale } from './carte.js?v=202612140041';
 
 const REG = { lon0: -88, lon1: -12, lat0: 8, lat1: 46 };
 
@@ -30,7 +30,7 @@ export function sceneFlorence({ zone, outils, pied, T, D, el }) {
 
   // photo
   const vignette = el('div', { class: 'photo-vignette', style: 'position:static;width:100%;margin:6px 0' });
-  vignette.append(D.photo.cloneNode(), el('span', null, 'Florence vu depuis la Station spatiale internationale, le 12 septembre 2018 (photo NASA). Clique pour agrandir.'));
+  vignette.append(D.photo.cloneNode(), el('span', null, 'Florence vue depuis la Station spatiale internationale, le 12 septembre 2018 (photo NASA). Clique pour agrandir.'));
   vignette.addEventListener('click', () => {
     const g = el('div', { class: 'photo-grande' }, D.photo.cloneNode(), el('p', null, "L'ouragan Florence vu depuis la Station spatiale internationale, le 12 septembre 2018. Photo NASA."));
     g.addEventListener('click', () => g.remove());
