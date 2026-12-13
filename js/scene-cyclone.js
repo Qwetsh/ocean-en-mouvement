@@ -1,4 +1,223 @@
-export function sceneCyclone({ zone }) {
-  zone.textContent = 'En construction';
-  return { detruire() {} };
+// Étape 2 des Cyclones (et bonus réchauffement) : faire naître un cyclone sur la carte.
+//
+// Règles (voir SOURCES.md) :
+// - une perturbation ne grandit que sur l'océan, si l'eau atteint le seuil (26 °C) et à plus de
+//   5° de latitude de l'équateur ;
+// - elle se renforce vers une force maximale qui dépend de la température de l'eau
+//   (formule de DeMaria et Kaplan, 1994) ;
+// - sur une eau plus froide que le seuil, elle s'affaiblit ; sur terre, son vent baisse selon la
+//   formule de Kaplan et DeMaria (1995) ;
+// - trajet simplifié : vers l'ouest sous les tropiques, puis vers le nord-est.
+// Bonus réchauffement : la mer est réchauffée partout de « delta » et le seuil monte d'autant ;
+// seule la force maximale augmente (pas le nombre de naissances).
+import { canvasScene, curseur, bascule, nombreFR } from './ui.js';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstEn, categorie, spirale } from './carte.js';
+
+const REG = { lon0: -100, lon1: 20, lat0: -12, lat1: 56 };
+
+export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
+  const LW = 1000, LH = Math.round(hauteurPour(REG, 1000));
+  const P = projection(REG, 0, 0, LW, LH);
+  const C = D.valeurs.cyclones;
+  const grille = D.sst[9];
+  let delta = 0, vitesseSim = 12;   // heures simulées par seconde
+  let cyc = null;                    // cyclone en cours
+  const anciens = [];                // trajets précédents
+  const journal = el('div', { class: 'journal' });
+
+  const seuil = () => C.seuil + delta;
+  const kmhMax = (t) => 3.6 * (C.mpi.A + C.mpi.B * Math.exp(C.mpi.C * (t - C.mpi.T0)));
+
+  if (rechauffement) {
+    outils.append(curseur(el, { etiquette: 'Réchauffement des océans', min: 0, max: 3, pas: 0.5, valeur: 0,
+      format: v => '+ ' + nombreFR(v, 1) + ' °C', onchange: v => { delta = v; } }));
+    const btn = el('button', { class: 'btn principal' }, T('bouton.giec'));
+    btn.addEventListener('click', () => {
+      const f = el('div', { class: 'fenetre' });
+      const boite = el('div', null,
+        el('button', { class: 'fermer btn', style: 'position:absolute;right:8px;top:8px' }, 'Fermer'),
+        el('h3', { style: 'margin:0 0 8px;color:#0b3954' }, T('bouton.giec')));
+      boite.insertAdjacentHTML('beforeend', T('cyclones.4.giec').split('\n').map(l => '<p>' + l.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>') + '</p>').join(''));
+      boite.append(el('p', { style: 'font-size:.85rem;color:#5b6b78' }, 'Source : GIEC, 6e rapport (2021), groupe 1, résumé pour les décideurs et chapitre 11.'));
+      f.append(boite);
+      f.addEventListener('click', (e) => { if (e.target === f || e.target.classList.contains('fermer')) f.remove(); });
+      document.body.append(f);
+    });
+    outils.append(btn);
+  }
+  outils.append(el('span', { class: 'etiquette' }, 'Vitesse'),
+    bascule(el, [[12, 'x 1'], [36, 'x 3']], 12, v => { vitesseSim = v; }));
+  const btnEffacer = el('button', { class: 'btn' }, 'Effacer les trajets');
+  btnEffacer.addEventListener('click', () => { anciens.length = 0; cyc = null; journal.innerHTML = ''; });
+  outils.append(btnEffacer);
+
+  extra.append(el('h3', { style: 'margin:10px 0 4px;font-size:1rem;color:#0b3954' }, 'Tes essais'), journal);
+  if (rechauffement) extra.append(el('p', { style: 'font-size:.92rem;color:#3a4650' }, T('cyclones.4.seuil')));
+
+  function poser(lon, lat) {
+    if (cyc && !cyc.fini) finir(cyc, 'interrompu');
+    const t = sstEn(grille, lon, lat, delta);
+    let raison = null;
+    if (t == null) raison = 'terre';
+    else if (Math.abs(lat) < C.latMin) raison = 'equateur';
+    else if (t < seuil()) raison = 'froid';
+    cyc = {
+      lon, lat, V: 45, heures: 0, heuresTerre: 0, surTerre: t == null, raison, depart: { lon, lat, t },
+      trace: [[lon, lat, 45]], Vmax: 45, fini: false, message: raison ? raisonTexte(raison) : texte('cyclones.nait'),
+    };
+  }
+  function texte(cle) { return T(cle).replace(/\{seuil\}/g, nombreFR(seuil(), seuil() % 1 ? 1 : 0)); }
+  function raisonTexte(r) {
+    return r === 'terre' ? texte('cyclones.terre') : r === 'equateur' ? texte('cyclones.equateur') : texte('cyclones.froid');
+  }
+
+  function finir(c, pourquoi) {
+    c.fini = true;
+    if (!c.raison) {
+      c.message = pourquoi === 'sorti' ? 'Le cyclone sort de la carte.'
+        : pourquoi === 'interrompu' ? 'Essai interrompu.'
+          : c.heuresTerre > 0 ? 'Sur le continent, sans eau chaude, le cyclone a faibli puis a disparu.'
+            : 'Sur une eau plus froide, le cyclone a faibli puis a disparu.';
+    } else c.message = raisonTexte(c.raison);
+    anciens.push(c);
+    const d = c.depart;
+    const lieu = Math.abs(d.lat).toFixed(0) + '° ' + (d.lat >= 0 ? 'N' : 'S') + ', ' + Math.abs(d.lon).toFixed(0) + '° ' + (d.lon >= 0 ? 'E' : 'O');
+    const eau = d.t == null ? 'terre' : 'eau à ' + nombreFR(d.t) + ' °C';
+    const res = c.raison ? 'ne grandit pas' : categorie(c.Vmax).nom.toLowerCase() + ' au plus fort';
+    const ligne = el('div', { style: 'border-bottom:1px solid #d3dde5;padding:5px 0;font-size:.93rem;line-height:1.35' });
+    ligne.innerHTML = '<strong>' + lieu + '</strong> (' + eau + (delta ? ', réchauffement + ' + nombreFR(delta, 1) + ' °C' : '') + ')<br>Force maximale : <strong>' +
+      Math.round(c.Vmax) + ' km/h</strong>, ' + res + '.';
+    journal.prepend(ligne);
+  }
+
+  // une heure de vie
+  function heure(c) {
+    const la = Math.abs(c.lat), s = Math.min(1, Math.max(0, (la - 20) / 12));
+    const sm = s * s * (3 - 2 * s);
+    const u = -20 * (1 - sm) + 26 * sm, v = (6 + 10 * sm) * Math.sign(c.lat || 1);   // km/h
+    c.lon += u / (111 * Math.cos(c.lat * Math.PI / 180)); c.lat += v / 111;
+    const t = sstEn(grille, c.lon, c.lat, delta);
+    const terre = t == null;
+    if (c.raison) {
+      c.V = Math.max(0, c.V - 2);                         // la perturbation s'efface
+    } else if (terre) {
+      if (!c.surTerre) c.V *= C.terre.R;                  // arrivée sur la côte
+      const Vb = C.terre.Vb_kt * 1.852;
+      c.V = Vb + (c.V - Vb) * Math.exp(-C.terre.alpha_h);
+      c.heuresTerre++;
+    } else if (Math.abs(c.lat) < C.latMin) {
+      c.V -= c.V / 24;
+    } else if (t >= seuil()) {
+      c.V += (kmhMax(t) - c.V) / 36;
+    } else {
+      c.V -= c.V / 30;
+    }
+    if (!c.raison) {
+      c.message = terre ? "Sur terre : plus d'eau chaude qui s'évapore, le cyclone faiblit."
+        : t < seuil() ? "L'eau est plus froide : le cyclone faiblit."
+          : c.V > c.Vmax - 1 ? "L'eau est chaude : le cyclone se renforce." : "L'eau est chaude : le cyclone garde sa force.";
+    }
+    c.surTerre = terre;
+    c.heures++;
+    c.Vmax = Math.max(c.Vmax, c.V);
+    c.trace.push([c.lon, c.lat, c.V]);
+    if (c.raison && c.V < 20) return finir(c, 'dissipe');
+    if (!c.raison && (c.V < 40 || c.heuresTerre > 60 || (terre && c.V < 58 && c.heuresTerre > 24))) return finir(c, 'dissipe');
+    if (c.lon < REG.lon0 || c.lon > REG.lon1 || c.lat < REG.lat0 || c.lat > REG.lat1 || c.heures > 24 * 16) return finir(c, 'sorti');
+  }
+
+  const sc = canvasScene(zone, LW, LH, null);
+  const ctx = sc.ctx;
+
+  function dessinerTrace(c, actif) {
+    const tr = c.trace;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = actif ? 5 : 3.5;
+    for (let k = 1; k < tr.length; k++) {
+      ctx.strokeStyle = c.raison ? 'rgba(90,90,90,.6)' : categorie(tr[k][2]).couleur;
+      if (!actif) ctx.globalAlpha = 0.55;
+      ctx.beginPath(); ctx.moveTo(P.px(tr[k - 1][0]), P.py(tr[k - 1][1])); ctx.lineTo(P.px(tr[k][0]), P.py(tr[k][1])); ctx.stroke();
+    }
+    ctx.restore();
+    const d = c.depart;
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(P.px(d.lon), P.py(d.lat), 4, 0, 7); ctx.fill();
+  }
+
+  function couper(txt, largeur) {
+    const mots = txt.split(' '), lignes = [];
+    let l = '';
+    for (const m of mots) {
+      const essai = l ? l + ' ' + m : m;
+      if (ctx.measureText(essai).width > largeur && l) { lignes.push(l); l = m; } else l = essai;
+    }
+    if (l) lignes.push(l);
+    return lignes;
+  }
+
+  let dernier = performance.now(), reste = 0;
+  function dessiner(tms) {
+    const dt = Math.min(0.1, (tms - dernier) / 1000); dernier = tms;
+    if (cyc && !cyc.fini) {
+      reste += dt * vitesseSim;
+      while (reste >= 1 && cyc && !cyc.fini) { heure(cyc); reste -= 1; }
+    } else reste = 0;
+    sc.debut();
+    dessinerSST(ctx, P, grille, delta);
+    dessinerTerres(ctx, P, D.terres);
+    dessinerQuadrillage(ctx, P, 10, { equateur: true });
+    // lieux à essayer
+    for (const l of D.valeurs.lieuxCyclones) {
+      const x = P.px(l.lon), y = P.py(l.lat);
+      ctx.save(); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.arc(x, y, 14, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = '700 15px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+      ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText(l.nom, x + 18, y + 5); ctx.fillStyle = '#111'; ctx.fillText(l.nom, x + 18, y + 5);
+      ctx.restore();
+    }
+    for (const c of anciens) dessinerTrace(c, false);
+    if (cyc) {
+      dessinerTrace(cyc, true);
+      if (!cyc.fini) {
+        const col = cyc.raison ? '#666' : categorie(cyc.V).couleur;
+        const tourne = !(cyc.raison === 'equateur');
+        spirale(ctx, P.px(cyc.lon), P.py(cyc.lat), 10 + cyc.V / 10, col, tourne ? -tms / 300 : 0);
+      }
+    }
+    dessinerLegendeSST(ctx, 20, 26, 260, "Eau en septembre" + (delta ? ' + ' + nombreFR(delta, 1) + ' °C' : '') + ' (NOAA)');
+    // cadran et message, en haut à droite
+    const V = cyc ? (cyc.fini ? cyc.Vmax : cyc.V) : null;
+    dessinerJauge(ctx, LW - 120, 132, 92, V, cyc && cyc.fini ? 'Force maximale atteinte' : 'Force du vent');
+    if (cyc) {
+      ctx.save(); ctx.font = '15px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+      const msg = (cyc.fini ? '' : 'Jour ' + (1 + Math.floor(cyc.heures / 24)) + ' : ') + cyc.message;
+      const lignes = couper(msg, 410);
+      const w = Math.max(...lignes.map(l => ctx.measureText(l).width)) + 24;
+      ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.strokeStyle = cyc.raison ? '#7a1f1f' : '#2a8a4a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(330, 10, w, 12 + 20 * lignes.length, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1b2a35';
+      lignes.forEach((l, i) => ctx.fillText(l, 342, 29 + 20 * i));
+      ctx.restore();
+    } else {
+      ctx.save(); ctx.font = '600 16px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(330, 10, 380, 30);
+      ctx.fillStyle = '#0b3954'; ctx.fillText('Touche la carte pour poser une perturbation.', 340, 30);
+      ctx.restore();
+    }
+  }
+  let raf = 0;
+  const boucle = (t) => { dessiner(t); raf = requestAnimationFrame(boucle); };
+  raf = requestAnimationFrame(boucle);
+
+  sc.cv.addEventListener('pointerdown', (e) => {
+    const [x, y] = sc.versScene(e.clientX, e.clientY);
+    if (!P.dedans(x, y)) return;
+    // un toucher près d'un lieu marqué le prend exactement
+    for (const l of D.valeurs.lieuxCyclones) if (Math.hypot(x - P.px(l.lon), y - P.py(l.lat)) < 16) { poser(l.lon, l.lat); return; }
+    poser(P.lon(x), P.lat(y));
+  });
+  sc.cv.addEventListener('pointermove', (e) => {
+    const [x, y] = sc.versScene(e.clientX, e.clientY);
+    sc.cv.style.cursor = P.dedans(x, y) ? 'crosshair' : 'default';
+  });
+
+  return { detruire() { cancelAnimationFrame(raf); sc.arreter(); } };
 }
