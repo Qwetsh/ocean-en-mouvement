@@ -57,8 +57,10 @@ fabriqués dans `outils/`.
   - le 16/09 à 18 h TU : 30 nœuds (56 km/h), dépression tropicale, dans les terres.
 - **Rapport du NHC** : Stewart, S. R. et Berg, R., « Tropical Cyclone Report, Hurricane Florence
   (AL062018) », 2019. https://www.nhc.noaa.gov/data/tcr/AL062018_Florence.pdf
-  - Faiblissement en mer après le pic : le rapport l'attribue à la remontée d'eau froide sous
-    l'ouragan (couche d'eau chaude peu épaisse) et à un cycle de remplacement du mur de l'œil.
+  - Faiblissement en mer après le pic (page 3, relu le 13/12/2026) : l'eau chaude restait au-dessus
+    de 29,5 °C mais devenait peu épaisse le long du trajet, ce qui favorisait la remontée d'eau froide
+    et le mélange ; Florence a faibli « probablement » à cause de cette remontée d'eau froide et du
+    début d'un cycle de remplacement du mur de l'œil. Le bonus garde ce « probablement ».
     (Le plan parlait de « vents d'altitude » : c'était à corriger, et le texte de l'application a
     été écrit d'après le rapport.)
   - Les dégâts sont surtout venus des inondations d'eau douce (pluies de plus de 760 mm).

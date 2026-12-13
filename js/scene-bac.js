@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131654';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131659';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -110,20 +110,47 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     bandeau.style.display = fige ? '' : 'none';
     envoyer({ type: 'pause', on: fige || enPause });
   });
-  btnRecommencer.addEventListener('click', recommencer);
+  btnRecommencer.addEventListener('click', recommencerOuReduire);
 
   // ---------- calcul ----------
   function envoyer(m) { if (worker) worker.postMessage(m); }
+  // grille qui se réduit d'elle-même : si le calcul ne suit pas le temps réel deux mesures de suite
+  // (environ 4 s), la grille plus grosse est retenue pour le prochain essai. L'essai en cours continue :
+  // il est seulement plus lent, et le chronomètre (temps simulé) reste juste.
+  const ORDRE = ['fine', 'moyenne', 'grosse'];
+  let grilleActuelle = null, lent = 0, dernierN = 0;
+  const noteLent = el('p', { class: 'note-lent' }, T('bac.lent'));
+  noteLent.style.display = 'none';
+  extra.append(noteLent);
+  function surveiller(m) {
+    if (m.pause || m.ratioN === dernierN) return;
+    dernierN = m.ratioN;
+    if (mode === 'vent' || document.visibilityState !== 'visible') return;
+    lent = m.ratio < 0.8 ? lent + 1 : 0;
+    const i = ORDRE.indexOf(grilleActuelle);
+    if (lent >= 2 && i >= 0 && i < ORDRE.length - 1 && sessionStorage.getItem('ocean-grille') === grilleActuelle) {
+      sessionStorage.setItem('ocean-grille', ORDRE[i + 1]);
+      noteLent.style.display = '';
+      lent = 0;
+    }
+  }
+  function recommencerOuReduire() {
+    const g = grilleChoisie();
+    if (mode !== 'vent' && g && g !== grilleActuelle) { noteLent.style.display = 'none'; image = null; demarrer(g); }
+    else recommencer();
+  }
   function demarrer(nomGrille) {
     if (worker) worker.terminate();
+    grilleActuelle = nomGrille; lent = 0; dernierN = 0;
     const g = GRILLES[nomGrille];
     worker = new Worker(D.workerURL);
     worker.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'pret') { info = m; traces = null; recommencer(); }
-      else if (m.type === 'image') { image = m; }
+      else if (m.type === 'image') { image = m; surveiller(m); }
     };
-    worker.postMessage({ type: 'init', nx: g.nx, nz: g.nz, dt: g.dt, nu: g.nu, T0: 20, grains: g.grains || 400 });
+    const frein = +(new URLSearchParams(location.search).get('lent') || 0);
+    worker.postMessage({ type: 'init', nx: g.nx, nz: g.nz, dt: g.dt, nu: g.nu, T0: 20, grains: g.grains || 400, frein });
   }
   function recommencer() {
     fige = false; btnFiger.textContent = T('bouton.figer'); btnFiger.classList.remove('actif'); bandeau.style.display = 'none';

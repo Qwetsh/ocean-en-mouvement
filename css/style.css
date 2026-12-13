@@ -110,3 +110,5 @@ input[type=range] { width: 150px; height: 32px; accent-color: var(--bleu); }
   .panneau { width: auto; border-left: 0; border-top: 1px solid var(--bord); order: -1; }
   .zone-dessin { min-height: 56vh; }
 }
+
+.note-lent { background: #fff4e5; border-left: 4px solid #c55a11; padding: 8px 10px; border-radius: 6px; font-size: .92rem; color: #5a3a14; }

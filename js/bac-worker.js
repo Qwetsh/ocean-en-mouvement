@@ -6,8 +6,12 @@ let bac = null;
 let vitesse = 1;          // 1 = temps réel, 0.5 = ralenti
 let pause = true;
 let dernier = 0, reserve = 0;
-let msParPas = 0, nbPas = 0, tMesure = 0, simMesure = 0, ratio = 1;
+let msParPas = 0, nbPas = 0, tMesure = 0, simMesure = 0, ratio = 1, ratioN = 0;
+// la mesure du temps réel repart de zéro à chaque changement (versement, pause, vitesse…)
+function razMesure() { tMesure = 0; simMesure = 0; ratio = 1; }
 let minuteur = null;
+let freinMs = 0;   // essai seulement (adresse avec ?lent=8) : imite un ordinateur lent
+function pasDuBac() { bac.pas(); if (freinMs) { const f = performance.now() + freinMs; while (performance.now() < f); } }
 
 function envoyer() {
   if (!bac) return;
@@ -24,7 +28,7 @@ function envoyer() {
   postMessage({
     type: 'image', temps: bac.etat.temps, dye, T, grains: gr,
     verse: vs ? Math.min(1, vs.fait / vs.cible) : 0, versementFini: !vs || !!vs.fini || vs.fait >= vs.cible,
-    cloison: bac.etat.cloison, msParPas, ratio, pause,
+    cloison: bac.etat.cloison, msParPas, ratio, ratioN, pause,
   }, [dye.buffer, T.buffer, gr.buffer]);
 }
 
@@ -38,14 +42,14 @@ function boucle() {
     const MAXI = 10;
     if (n > MAXI) { n = MAXI; reserve = 0; } else reserve -= n * bac.dt;
     const t0 = performance.now();
-    for (let s = 0; s < n; s++) bac.pas();
+    for (let s = 0; s < n; s++) pasDuBac();
     if (n > 0) {
       const ms = (performance.now() - t0) / n;
       msParPas = msParPas ? 0.9 * msParPas + 0.1 * ms : ms;
       nbPas += n;
     }
     tMesure += ecoule; simMesure += n * bac.dt;
-    if (tMesure > 2) { ratio = simMesure / (tMesure * vitesse); tMesure = 0; simMesure = 0; }
+    if (tMesure > 2) { ratio = simMesure / (tMesure * vitesse); ratioN++; tMesure = 0; simMesure = 0; }
   }
   envoyer();
 }
@@ -54,6 +58,7 @@ onmessage = (e) => {
   const m = e.data;
   switch (m.type) {
     case 'init':
+      freinMs = +m.frein || 0;
       bac = creerBac({ nx: m.nx, nz: m.nz, dt: m.dt, grains: m.grains, nu: m.nu });
       bac.remplir(m.T0 != null ? m.T0 : 20);
       pause = true; reserve = 0; dernier = performance.now();
@@ -61,18 +66,18 @@ onmessage = (e) => {
       postMessage({ type: 'pret', nx: bac.nx, nz: bac.nz, fnx: bac.fnx, fnz: bac.fnz, L: bac.L, H: bac.H, NG: bac.NG, dt: bac.dt });
       break;
     case 'remplir':
-      bac.remplir(m.T0); bac.etat.vent = 0; bac.etat.glace = false; bac.etat.lampe = false; reserve = 0;
+      bac.remplir(m.T0); bac.etat.vent = 0; bac.etat.glace = false; bac.etat.lampe = false; reserve = 0; razMesure();
       break;
     case 'cloison':
-      bac.cloison(m.TG, m.TD, m.SG || 0, m.SD || 0); reserve = 0;
+      bac.cloison(m.TG, m.TD, m.SG || 0, m.SD || 0); reserve = 0; razMesure();
       break;
-    case 'retirer': bac.retirerCloison(); pause = false; break;
-    case 'verser': bac.verser(m); pause = false; break;
+    case 'retirer': bac.retirerCloison(); pause = false; razMesure(); break;
+    case 'verser': bac.verser(m); pause = false; razMesure(); break;
     case 'vent': bac.etat.vent = m.force; break;
     case 'glace': bac.etat.glace = m.on; break;
     case 'lampe': bac.etat.lampe = m.on; break;
-    case 'vitesse': vitesse = m.v; break;
-    case 'pause': pause = m.on; dernier = performance.now(); break;
+    case 'vitesse': vitesse = m.v; razMesure(); break;
+    case 'pause': pause = m.on; dernier = performance.now(); razMesure(); break;
     case 'mesure': {
       // test de vitesse : n pas d'affilée
       const t0 = performance.now();
