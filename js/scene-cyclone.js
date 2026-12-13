@@ -10,10 +10,10 @@
 // - trajet simplifié : vers l'ouest sous les tropiques, puis vers le nord-est.
 // Bonus réchauffement : la mer est réchauffée partout de « delta » et le seuil monte d'autant ;
 // la force maximale augmente d'environ 2,5 % par degré (pas le nombre de naissances).
-import { canvasScene, curseur, bascule, nombreFR } from './ui.js?v=202612131650';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstMer, creerTestTerre, categorie, spirale } from './carte.js?v=202612131650';
+import { canvasScene, curseur, bascule, nombreFR } from './ui.js?v=202612131652';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST, dessinerJauge, sstMer, creerTestTerre, categorie, spirale } from './carte.js?v=202612131652';
 
-const REG = { lon0: -100, lon1: 20, lat0: -12, lat1: 60 };
+const REG = { lon0: -100, lon1: 20, lat0: -25, lat1: 60 };
 
 export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
   const LW = 1000, LH = Math.round(hauteurPour(REG, 1000));
