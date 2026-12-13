@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131816';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131817';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -482,7 +482,7 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     const lw = ctx.measureText(txt).width + 18;
     const yHaut = Math.max(4, bz - haut - 34), yCote = Math.max(4, bz - haut + 6);
     const autour = (w, y) => G.flatMap(o => [[o.x0 - 10 - w, y], [o.x1 + 10, y]]);   // de part et d'autre du gobelet
-    const placesR = [[bx - lw / 2, yHaut], [bx + 12, yHaut], [bx - 12 - lw, yHaut], [bx + 12, yCote], [bx - 12 - lw, yCote], ...autour(lw, yHaut), ...autour(lw, yCote)]
+    const placesR = [[bx - lw / 2, yHaut], [bx + 12, yHaut], [bx - 12 - lw, yHaut], [bx + 12, yCote], [bx - 12 - lw, yCote], [bx + 12, bz - 70], [bx - 12 - lw, bz - 70], ...autour(lw, yHaut), ...autour(lw, yCote)]
       .map(([x, y]) => ({ x0: x, x1: x + lw, y0: y, y1: y + 30 }));
     const R = placesR.find(r => dedans(r) && !touche(r, G))
       || placesR.map(r => ({ ...r, x0: dansCadre(r.x0, lw), x1: dansCadre(r.x0, lw) + lw })).find(r => !touche(r, G))
@@ -493,7 +493,7 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     ctx.font = '13px Segoe UI, sans-serif';
     const mw = ctx.measureText(mention).width;
     const yM = Math.max(16, bz - haut + 14);
-    const placesM = [[bx + 12, yM], [bx - 12 - mw, yM], [bx + 12, R.y1 + 16], [bx - 12 - mw, R.y1 + 16], [bx + 12, yM + 40], [bx - 12 - mw, yM + 40], ...autour(mw, yM), ...autour(mw, R.y1 + 16)]
+    const placesM = [[bx + 12, yM], [bx - 12 - mw, yM], [bx + 12, R.y1 + 16], [bx - 12 - mw, R.y1 + 16], [bx + 12, yM + 40], [bx - 12 - mw, yM + 40], [R.x0, R.y1 + 16], [R.x1 - mw, R.y1 + 16], ...autour(mw, yM), ...autour(mw, R.y1 + 16)]
       .map(([x, y]) => ({ x0: x, x1: x + mw, y0: y - 12, y1: y + 3 }));
     const libreM = m => !touche(m, G) && !touche1(m, R);
     const M = placesM.find(m => dedans(m) && libreM(m))
