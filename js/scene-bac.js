@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131749';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR } from './ui.js?v=202612131751';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -369,9 +369,12 @@ const notePlein = el('p', { class: 'note-lent' }, T('bac.plein'));
     const tx = px(thermo.x), gene = (a, b) => b > tx - 60 && a < tx + 175;
     const droiteOk = cx + 60 + 190 < LW && !gene(cx + 60, cx + 250);
     const gaucheOk = cx - 250 > 0 && !gene(cx - 250, cx - 60);
-    const aDroite = droiteOk || !gaucheOk && cx + 60 + 190 < LW;
-    ctx.textAlign = aDroite ? 'left' : 'right';
-    const ex = aDroite ? cx + 60 : cx - 60;
+    let ex, aligne;
+    if (droiteOk) { ex = cx + 60; aligne = 'left'; }
+    else if (gaucheOk) { ex = cx - 60; aligne = 'right'; }
+    else if (tx > LW / 2) { ex = BX0 + 10; aligne = 'left'; }      // aucun côté libre : à l'autre bout du bac
+    else { ex = BX1 - 10; aligne = 'right'; }
+    ctx.textAlign = aligne;
     ctx.fillText('Gobelet : 400 mL', ex, 62);
     ctx.fillText(g.T + ' °C' + (g.sale ? ', eau salée' : ''), ex, 84);
     ctx.font = '14px Segoe UI, sans-serif'; ctx.fillStyle = '#5b6b78';
