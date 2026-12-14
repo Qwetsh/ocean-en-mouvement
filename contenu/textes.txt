@@ -117,12 +117,12 @@ Le mot dense
 La lampe, à gauche, joue le rôle du soleil des tropiques. La glace, à droite, joue le rôle d'un pôle.
 
 [courants.2.consigne.3]
-1. Laisse le curseur Vent sur « arrêté ».
-2. Regarde l'eau près de la glace jusqu'à ce que le chronomètre affiche 30 s : aide-toi des grains et de la couleur.
+1. Laisse le curseur Vent sur « arrêté » et clique sur « Recommencer ».
+2. Regarde l'eau près de la glace pendant 30 secondes : aide-toi des grains et de la couleur.
 
 [courants.2.consigne.4]
 1. Pousse le curseur Vent à fond vers la droite.
-2. Suis les grains pendant une minute.
+2. Suis l'eau bleue et les grains pendant 30 secondes.
 3. Remets le vent sur « arrêté », puis à fond : regarde la vitesse de l'eau de surface.
 
 [courants.2.questions]
@@ -246,9 +246,9 @@ Un cyclone tire son énergie de l'eau chaude de l'océan, qui s'évapore.
 Étape 3 : l'ouragan Florence, un cyclone de l'Atlantique (septembre 2018)
 
 [cyclones.3.consigne]
-1. Clique sur « Lancer » pour rejouer le vrai trajet de Florence.
-2. Pour avancer de 6 heures en 6 heures, clique sur « ◀ 6 h » ou « 6 h ▶ ».
-3. Lis la force du vent sur le cadran.
+1. Clique sur « Lancer » : l'animation s'arrête toute seule quand Florence arrive sur la côte, le 14 septembre à 11 h 15.
+2. Lis la force du vent sur le cadran.
+3. Clique 10 fois sur « 6 h ▶ » pour arriver au 16 septembre à 18 h.
 
 [cyclones.3.questions]
 5. Relève la force du vent le 14 septembre à 11 h 15, quand Florence touche la côte, puis le 16 septembre à 18 h. Calcule la perte de force. Complète le tableau de la case 5.

@@ -1,6 +1,6 @@
 // Étape 3 des Cyclones : le vrai trajet de l'ouragan Florence (HURDAT2, NHC).
-import { canvasScene, bascule, plusOptions } from './ui.js?v=202612140041';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerJauge, categorie, spirale } from './carte.js?v=202612140041';
+import { canvasScene, bascule, plusOptions } from './ui.js?v=202612140109';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerJauge, categorie, spirale } from './carte.js?v=202612140109';
 
 const REG = { lon0: -88, lon1: -12, lat0: 8, lat1: 46 };
 
@@ -22,8 +22,9 @@ export function sceneFlorence({ zone, outils, pied, T, D, el }) {
   reglette.addEventListener('input', () => { pos = +reglette.value; lecture = false; majBouton(); });
   const btnMoins = el('button', { class: 'btn', title: '6 heures plus tôt' }, '◀ 6 h');
   const btnPlus = el('button', { class: 'btn', title: '6 heures plus tard' }, '6 h ▶');
-  btnMoins.addEventListener('click', () => { pos = Math.max(0, Math.round(pos) - 1); lecture = false; majBouton(); });
-  btnPlus.addEventListener('click', () => { pos = Math.min(N - 1, Math.round(pos) + 1); lecture = false; majBouton(); });
+  // le curseur de date suit les clics sur « ◀ 6 h » et « 6 h ▶ »
+  btnMoins.addEventListener('click', () => { pos = Math.max(0, Math.round(pos) - 1); lecture = false; majBouton(); reglette.value = pos; });
+  btnPlus.addEventListener('click', () => { pos = Math.min(N - 1, Math.round(pos) + 1); lecture = false; majBouton(); reglette.value = pos; });
   const opt = plusOptions(el, T);
   opt.boite.append(el('span', { class: 'etiquette' }, 'Vitesse'), bascule(el, [[2, 'x 1'], [5, 'x 2,5']], 2, v => { vitesse = v; }));
   outils.append(btnLire, btnMoins, reglette, btnPlus, opt.bouton, opt.boite);

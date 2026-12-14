@@ -1,6 +1,6 @@
 // Étape 3 des Courants : l'hiver à Brest et à Québec.
-import { canvasScene, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612140041';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612140041';
+import { canvasScene, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612140109';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612140109';
 
 const REG = { lon0: -95, lon1: 15, lat0: 22, lat1: 68 };
 const GULF = [[-80.5, 25], [-79.6, 30], [-76, 34.5], [-71, 37.8], [-62, 40], [-50, 42], [-40, 45], [-30, 48.5], [-20, 51.5], [-12, 54.5]];
