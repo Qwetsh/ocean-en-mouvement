@@ -17,7 +17,7 @@
 <div id="contenu">Chargement…</div>
 <script>
 // affiche SOURCES.md (titres, listes, tableaux, liens, gras, code)
-fetch('SOURCES.md?v=202612152305').then(r => r.text()).then(md => {
+fetch('SOURCES.md?v=202612152329').then(r => r.text()).then(md => {
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>')
     .replace(/`([^`]+)`/g, '<code>$1</code>').replace(/(https?:\/\/[^\s)]+)/g, '<a href="$1">$1</a>');
