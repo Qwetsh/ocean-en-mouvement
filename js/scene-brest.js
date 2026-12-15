@@ -1,6 +1,6 @@
 // Étape 3 des Courants : l'hiver à Brest et à Québec.
-import { canvasScene, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612152242';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612152242';
+import { canvasScene, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612152253';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, dessinerLegendeSST } from './carte.js?v=202612152253';
 
 const REG = { lon0: -95, lon1: 15, lat0: 22, lat1: 68 };
 const GULF = [[-80.5, 25], [-79.6, 30], [-76, 34.5], [-71, 37.8], [-62, 40], [-50, 42], [-40, 45], [-30, 48.5], [-20, 51.5], [-12, 54.5]];
@@ -32,134 +32,248 @@ export function sceneBrest({ zone, outils, pied, T, D, el }) {
   const sc = canvasScene(zone, LW, LH, null);
   const ctx = sc.ctx;
 
-  function chemin(points, t, couleur, largeur, tirets) {
-    ctx.save();
-    ctx.strokeStyle = couleur; ctx.lineWidth = largeur; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    if (tirets) { ctx.setLineDash(tirets); ctx.lineDashOffset = -t / 40; }
-    ctx.beginPath();
-    points.forEach(([lo, la], i) => { const x = P.px(lo), y = P.py(la); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
-    ctx.stroke();
-    ctx.setLineDash([]);
-    if (!tirets) {
-      const [a, b] = [points[points.length - 2], points[points.length - 1]];
-      const x1 = P.px(b[0]), y1 = P.py(b[1]), an = Math.atan2(y1 - P.py(a[1]), x1 - P.px(a[0]));
-      ctx.fillStyle = couleur; ctx.beginPath();
-      ctx.moveTo(x1 + 10 * Math.cos(an), y1 + 10 * Math.sin(an));
-      ctx.lineTo(x1 - 16 * Math.cos(an - 0.6), y1 - 16 * Math.sin(an - 0.6));
-      ctx.lineTo(x1 - 16 * Math.cos(an + 0.6), y1 - 16 * Math.sin(an + 0.6)); ctx.fill();
+  const COUL = { brest: '#0b6aa2', quebec: '#7a3d9a' };
+  const ORIGINE = { brest: 'océan Atlantique', quebec: 'continent' };
+  let survol = null;
+
+  function cartouche(x, y, w, h, bord = '#c3d0da') {
+    ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.strokeStyle = bord; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.fill(); ctx.stroke();
+  }
+
+  // ligne lissée (Catmull-Rom) en points de la scène, avec la distance parcourue à chaque point
+  function lisser(lonlat, pas = 8) {
+    const q = lonlat.map(([lo, la]) => [P.px(lo), P.py(la)]);
+    const out = [];
+    for (let k = 0; k < q.length - 1; k++) {
+      const p0 = q[Math.max(0, k - 1)], p1 = q[k], p2 = q[k + 1], p3 = q[Math.min(q.length - 1, k + 2)];
+      const n = Math.max(2, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / pas));
+      for (let m = 0; m < n; m++) {
+        const u = m / n, u2 = u * u, u3 = u2 * u;
+        out.push([0, 1].map(c => 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * u + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * u2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * u3)));
+      }
+    }
+    out.push(q[q.length - 1]);
+    const d = [0];
+    for (let k = 1; k < out.length; k++) d.push(d[k - 1] + Math.hypot(out[k][0] - out[k - 1][0], out[k][1] - out[k - 1][1]));
+    return { p: out, d, L: d[d.length - 1] };
+  }
+  function auPoint(c, sv) {       // point et direction à la distance sv le long de la ligne
+    sv = Math.max(0, Math.min(c.L, sv));
+    let k = 1; while (k < c.d.length - 1 && c.d[k] < sv) k++;
+    const a = c.p[k - 1], b = c.p[k], f = (sv - c.d[k - 1]) / Math.max(1e-6, c.d[k] - c.d[k - 1]);
+    return [a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]), Math.atan2(b[1] - a[1], b[0] - a[0])];
+  }
+  function tracer(c, s0, s1) {
+    const [x0, y0] = auPoint(c, s0); ctx.moveTo(x0, y0);
+    for (let k = 0; k < c.p.length; k++) if (c.d[k] > s0 && c.d[k] < s1) ctx.lineTo(c.p[k][0], c.p[k][1]);
+    const [x1, y1] = auPoint(c, s1); ctx.lineTo(x1, y1);
+  }
+  const lGulf = lisser(GULF);
+  const lAir = { brest: lisser(AIR.brest), quebec: lisser(AIR.quebec) };
+
+  // ---------- vents d'ouest : filets qui glissent d'ouest en est ----------
+  function dessinerVents(t) {
+    ctx.save(); ctx.lineCap = 'round';
+    const L = 66, seg = 8, v = 34;
+    for (const [la, ph] of [[33, 0], [42, 0.45], [51, 0.2], [60, 0.7]]) {
+      const y = P.py(la);
+      for (let x0 = -170; x0 < LW + 170; x0 += 170) {
+        const tete = x0 + ((t / 1000 * v + ph * 170) % 170);
+        const yy = x => y + Math.sin(x / 40 + la) * 3;
+        for (let k = 0; k < seg; k++) {
+          const xa = tete - L * (1 - k / seg), xb = tete - L * (1 - (k + 1) / seg);
+          if (xa < 8 || xb > LW - 8) continue;
+          const a = (k + 1) / seg;
+          ctx.strokeStyle = `rgba(15,25,40,${(0.28 * a).toFixed(3)})`; ctx.lineWidth = 4.5;
+          ctx.beginPath(); ctx.moveTo(xa, yy(xa)); ctx.lineTo(xb, yy(xb)); ctx.stroke();
+          ctx.strokeStyle = `rgba(255,255,255,${(0.85 * a).toFixed(3)})`; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.moveTo(xa, yy(xa)); ctx.lineTo(xb, yy(xb)); ctx.stroke();
+        }
+        if (tete > 20 && tete < LW - 8) {
+          ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.moveTo(tete - 8, yy(tete) - 5); ctx.lineTo(tete, yy(tete)); ctx.lineTo(tete - 8, yy(tete) + 5); ctx.stroke();
+        }
+      }
     }
     ctx.restore();
   }
 
-  function fleche(x, y, l) {
-    const dy = -l * 0.12;
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + l, y + dy);
-    ctx.moveTo(x + l, y + dy); ctx.lineTo(x + l - 11, y + dy - 7);
-    ctx.moveTo(x + l, y + dy); ctx.lineTo(x + l - 11, y + dy + 7); ctx.stroke();
+  // ---------- Gulf Stream : ruban chaud qui s'affine, reflets qui coulent vers le nord-est ----------
+  function dessinerGulf(t) {
+    const c = lGulf, n = c.p.length, larg = sv => 15 - 9 * sv / c.L;
+    const g = [], d = [];
+    for (let k = 0; k < n; k++) {
+      const a = c.p[Math.max(0, k - 1)], b = c.p[Math.min(n - 1, k + 1)];
+      const an = Math.atan2(b[1] - a[1], b[0] - a[0]), w = larg(c.d[k]) / 2;
+      g.push([c.p[k][0] - Math.sin(an) * w, c.p[k][1] + Math.cos(an) * w]);
+      d.push([c.p[k][0] + Math.sin(an) * w, c.p[k][1] - Math.cos(an) * w]);
+    }
+    ctx.save();
+    ctx.beginPath(); g.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    for (let k = n - 1; k >= 0; k--) ctx.lineTo(d[k][0], d[k][1]);
+    ctx.closePath();
+    const [xs, ys] = c.p[0], [xe, ye] = c.p[n - 1];
+    const gr = ctx.createLinearGradient(xs, ys, xe, ye);
+    gr.addColorStop(0, '#b8231a'); gr.addColorStop(1, '#f28c3a');
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.fillStyle = gr; ctx.fill();
+    // pointe au bout du courant
+    const [x1, y1, an] = auPoint(c, c.L);
+    ctx.fillStyle = '#ee7a3c'; ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x1 + 14 * Math.cos(an), y1 + 14 * Math.sin(an));
+    ctx.lineTo(x1 + 9 * Math.cos(an + 1.57), y1 + 9 * Math.sin(an + 1.57));
+    ctx.lineTo(x1 + 9 * Math.cos(an - 1.57), y1 + 9 * Math.sin(an - 1.57)); ctx.closePath(); ctx.stroke(); ctx.fill();
+    // reflets qui coulent
+    ctx.lineCap = 'round';
+    for (let k = 0; k < Math.floor(c.L / 70); k++) {
+      const s0 = (t / 1000 * 45 + k * 70) % c.L, s1 = Math.min(c.L - 4, s0 + 24);
+      if (s1 <= s0) continue;
+      ctx.strokeStyle = 'rgba(255,244,228,.95)'; ctx.lineWidth = Math.max(2, larg(s0) * 0.42);
+      ctx.beginPath(); tracer(c, s0, s1); ctx.stroke();
+    }
+    ctx.font = '700 15px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+    const txt = 'Gulf Stream (trajet simplifié)', x = P.px(-67), y = P.py(34), w = ctx.measureText(txt).width + 18;
+    cartouche(x - 9, y - 18, w, 26, '#e3a48e');
+    ctx.fillStyle = '#8e1f14'; ctx.fillText(txt, x, y);
+    ctx.restore();
+  }
+
+  // ---------- air : ruban translucide, chevrons qui avancent, pointe au bord de la ville ----------
+  function dessinerAir(id, t, a) {
+    const c = lAir[id], col = COUL[id], fin = c.L - 16, tete = fin * a;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); tracer(c, 0, Math.max(1, tete - 6));
+    ctx.strokeStyle = '#fff'; ctx.globalAlpha = 0.55; ctx.lineWidth = 24; ctx.stroke();   // liseré clair : le ruban se voit aussi sur la mer
+    ctx.strokeStyle = col; ctx.globalAlpha = 0.4; ctx.lineWidth = 19; ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = col; ctx.lineWidth = 3;
+    for (let s0 = (t / 1000 * 30) % 34; s0 < tete - 16; s0 += 34) {
+      const [x, y, an] = auPoint(c, s0);
+      ctx.beginPath();
+      ctx.moveTo(x - 6 * Math.cos(an) + 6 * Math.sin(an), y - 6 * Math.sin(an) - 6 * Math.cos(an));
+      ctx.lineTo(x, y);
+      ctx.lineTo(x - 6 * Math.cos(an) - 6 * Math.sin(an), y - 6 * Math.sin(an) + 6 * Math.cos(an));
+      ctx.stroke();
+    }
+    const [x, y, an] = auPoint(c, tete);
+    ctx.fillStyle = col; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x + 4 * Math.cos(an), y + 4 * Math.sin(an));
+    ctx.lineTo(x - 16 * Math.cos(an) + 13 * Math.sin(an), y - 16 * Math.sin(an) - 13 * Math.cos(an));
+    ctx.lineTo(x - 16 * Math.cos(an) - 13 * Math.sin(an), y - 16 * Math.sin(an) + 13 * Math.cos(an));
+    ctx.closePath(); ctx.stroke(); ctx.fill();
+    // d'où part l'air
+    const [x0, y0] = auPoint(c, 0), txt = 'air venu : ' + ORIGINE[id];
+    ctx.font = '600 14px Segoe UI, sans-serif';
+    const w = ctx.measureText(txt).width + 16, xl = Math.max(8, Math.min(LW - w - 8, x0 - w / 2)), yl = y0 + (id === 'quebec' ? 46 : 16);   // Québec : sous le nom de la ville
+    cartouche(xl, yl, w, 24, col);
+    ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(txt, xl + 8, yl + 17);
+    ctx.restore();
+  }
+
+  // ---------- villes en épingle ----------
+  function dessinerVille(id, t) {
+    const v = V[id], x = P.px(v.lon), y = P.py(v.lat), col = COUL[id], hy = y - 25;
+    ctx.save();
+    if (survol === id) {
+      const r = 20 + 3 * Math.sin(t / 220);
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.strokeStyle = col; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, hy + 4, r, 0, 7); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, 7, 2.6, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = col; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.bezierCurveTo(x - 4, y - 9, x - 11, y - 15, x - 11, hy);
+    ctx.arc(x, hy, 11, Math.PI, 0);
+    ctx.bezierCurveTo(x + 11, y - 15, x + 4, y - 9, x, y);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, hy, 4.2, 0, 7); ctx.fill();
+    ctx.font = '700 16px Segoe UI, sans-serif';
+    const w = ctx.measureText(v.nom).width + 16, xl = id === 'brest' ? x + 15 : x - 15 - w;
+    cartouche(xl, hy - 13, w, 26, col);
+    ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(v.nom, xl + 8, hy + 6);
+    ctx.restore();
   }
 
   function carteVille(id) {
-    const v = V[id];
+    const v = V[id], col = COUL[id];
     const x = P.px(v.lon), y = P.py(v.lat);
-    const w = 300, h = 112;
-    // les deux fiches au-dessus de leur ville : elles ne cachent ni le Gulf Stream, ni la légende, ni l'une l'autre
-    let bx = id === 'brest' ? x - w - 40 : x - 150, by = y - h - 45;
-    if (by < 100) by = 100;
+    const w = 318, h = 112;
+    // au-dessus de leur ville, avec un écart entre les deux ; ni la légende ni les phrases de l'air ne sont cachées
+    const bx = id === 'brest' ? x - w - 36 : x - 150, by = Math.max(id === 'brest' ? 84 : 100, y - h - 46);
     ctx.save();
-    ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.strokeStyle = '#0b3954'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(id === 'brest' ? bx + w : x, id === 'brest' ? by + h * 0.7 : by + h); ctx.lineTo(x, y); ctx.stroke();
-    ctx.beginPath(); ctx.roundRect(bx, by, w, h, 10); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#0b3954'; ctx.font = '700 19px Segoe UI, sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText(v.nom, bx + 12, by + 25);
-    ctx.font = '15px Segoe UI, sans-serif'; ctx.fillStyle = '#1b2a35';
-    ctx.fillText('Latitude : ' + nombreFR(v.lat, 1) + '° N', bx + 12, by + 49);
-    ctx.fillText('Air, moyenne de janvier :', bx + 12, by + 72);
-    ctx.font = '700 16px Segoe UI, sans-serif';
-    ctx.fillText(nombreFR(v.janvier, 1) + ' °C', bx + 196, by + 72);
-    ctx.font = '14px Segoe UI, sans-serif'; ctx.fillStyle = '#3a4650';
-    ctx.fillText('Eau de mer voisine en janvier : environ ' + Math.round(v.eau) + ' °C', bx + 12, by + 96);
+    ctx.strokeStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (id === 'brest') { ctx.moveTo(bx + w, by + h - 18); ctx.lineTo(x - 8, y - 30); } else { ctx.moveTo(x, by + h); ctx.lineTo(x, y - 38); }
+    ctx.stroke();
+    ctx.shadowColor = 'rgba(0,25,50,.25)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(bx, by, w, h, 10); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(bx, by, w, 28, [10, 10, 0, 0]); ctx.fill();
+    ctx.strokeStyle = col; ctx.beginPath(); ctx.roundRect(bx, by, w, h, 10); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '700 18px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(v.nom, bx + 12, by + 20);
+    ctx.fillStyle = '#1b2a35'; ctx.font = '15px Segoe UI, sans-serif';
+    ctx.fillText('Air, moyenne de janvier :', bx + 12, by + 54);
+    ctx.font = '700 25px Segoe UI, sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(nombreFR(v.janvier, 1) + ' °C', bx + w - 12, by + 56);
+    ctx.font = '15px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('Latitude : ' + nombreFR(v.lat, 1) + '° N', bx + 12, by + 78);
+    ctx.fillStyle = '#3a4650';
+    ctx.fillText('Eau de mer voisine en janvier : environ ' + Math.round(v.eau) + ' °C', bx + 12, by + 101);
     ctx.restore();
+  }
+
+  function dessinerFond(c) {
+    dessinerSST(c, P, D.sst[1]);
+    const gr = c.createLinearGradient(0, 0, 0, LH);
+    gr.addColorStop(0, '#e2ddd0'); gr.addColorStop(1, '#cfc7b2');
+    c.save(); c.shadowColor = 'rgba(0,30,60,.45)'; c.shadowBlur = 7; c.shadowOffsetX = 1.5; c.shadowOffsetY = 2;
+    dessinerTerres(c, P, D.terres, gr);
+    c.restore();
+    dessinerQuadrillage(c, P, 5);
+    c.strokeStyle = 'rgba(11,57,84,.55)'; c.lineWidth = 2; c.strokeRect(1, 1, LW - 2, LH - 2);
   }
 
   function dessiner(t) {
     sc.debut();
-    sc.fond('brest', (c) => {
-      dessinerSST(c, P, D.sst[1]);
-      dessinerTerres(c, P, D.terres);
-      dessinerQuadrillage(c, P, 5);
-    });
-    if (montrerVents) {
-      ctx.save(); ctx.strokeStyle = 'rgba(40,50,70,.7)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-      const dec = (t / 30) % 150;
-      for (const la of [42, 51, 60]) for (let x0 = -150; x0 < LW; x0 += 150) {
-        const x = x0 + dec + (la === 51 ? 60 : 0), y = P.py(la);
-        if (x < 40 || x > LW - 70) continue;
-        fleche(x, y, 56);
-      }
-      // étiquette en haut à gauche, sous la légende (les fiches des villes et les messages sont ailleurs)
-      const tx = 26, ty = 90;
-      ctx.font = '600 15px Segoe UI, sans-serif';
-      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(tx - 6, ty - 16, 258, 22);
-      ctx.fillStyle = '#1b2a35'; ctx.textAlign = 'left'; ctx.fillText("Vents d'ouest (les plus fréquents)", tx, ty);
-      ctx.restore();
-    }
-    if (montrerGulf) {
-      chemin(GULF, t, '#c0392b', 9, null);
-      chemin(GULF, t, 'rgba(255,225,205,.95)', 3, [10, 14]);
-      ctx.save(); ctx.font = '700 16px Segoe UI, sans-serif'; ctx.textAlign = 'left';
-      const x = P.px(-67), y = P.py(34);
-      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(x - 4, y - 16, 228, 22);
-      ctx.fillStyle = '#8e1f14'; ctx.fillText('Gulf Stream (trajet simplifié)', x, y);
-      ctx.restore();
-    }
+    sc.fond('brest', dessinerFond);
+    if (montrerVents) dessinerVents(t);
+    if (montrerGulf) dessinerGulf(t);
     for (const id of ['brest', 'quebec']) {
-      const v = V[id], x = P.px(v.lon), y = P.py(v.lat);
+      const y = P.py(V[id].lat);
       if (montrerLat && choisies.has(id)) {
-        ctx.save(); ctx.strokeStyle = id === 'brest' ? '#0b6aa2' : '#7a3d9a'; ctx.lineWidth = 2.5; ctx.setLineDash([10, 7]);
+        ctx.save(); ctx.strokeStyle = 'rgba(25,35,45,.7)'; ctx.lineWidth = 2; ctx.setLineDash([10, 7]);
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(LW, y); ctx.stroke(); ctx.restore();
       }
     }
     if (air) {
       const a = Math.min(1, (t - air.t0) / 6000);
-      for (const id of ['brest', 'quebec']) {
-        const pts = AIR[id];
-        const n = (pts.length - 1) * a, i = Math.min(pts.length - 2, Math.floor(n)), f = n - i;
-        const lo = pts[i][0] + f * (pts[i + 1][0] - pts[i][0]), la = pts[i][1] + f * (pts[i + 1][1] - pts[i][1]);
-        const c = id === 'brest' ? '#0b6aa2' : '#7a3d9a';
-        ctx.save();
-        ctx.strokeStyle = c; ctx.lineWidth = 4; ctx.setLineDash([3, 8]); ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(P.px(pts[0][0]), P.py(pts[0][1]));
-        for (let k = 1; k <= i; k++) ctx.lineTo(P.px(pts[k][0]), P.py(pts[k][1]));
-        ctx.lineTo(P.px(lo), P.py(la)); ctx.stroke(); ctx.setLineDash([]);
-        const x = P.px(lo), y = P.py(la);
-        ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.font = '700 12px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('air', x, y + 4);
-        ctx.restore();
-      }
+      for (const id of ['brest', 'quebec']) dessinerAir(id, t, a);
     }
-    for (const id of ['brest', 'quebec']) {
-      const v = V[id], x = P.px(v.lon), y = P.py(v.lat);
-      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0b3954'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(x, y, 10, 0, 7); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#0b3954'; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill();
-      ctx.font = '700 17px Segoe UI, sans-serif'; ctx.textAlign = id === 'brest' ? 'left' : 'right';
-      const lx = id === 'brest' ? x + 14 : x - 14;
-      ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText(v.nom, lx, y - 12); ctx.fillStyle = '#0b3954'; ctx.fillText(v.nom, lx, y - 12);
-    }
-    // légende en haut à gauche : les fiches des villes ne la cachent pas
+    for (const id of ['brest', 'quebec']) dessinerVille(id, t);
+    // légende et vents d'ouest dans un même cartouche, en haut à gauche
+    ctx.save();
+    cartouche(8, 4, 302, montrerVents ? 90 : 70);
     dessinerLegendeSST(ctx, 20, 30, 270, "Température de l'eau en janvier");
+    if (montrerVents) {
+      ctx.lineCap = 'round'; ctx.strokeStyle = '#5b6b78'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(22, 78); ctx.lineTo(50, 78); ctx.moveTo(43, 73); ctx.lineTo(50, 78); ctx.lineTo(43, 83); ctx.stroke();
+      ctx.fillStyle = '#1b2a35'; ctx.font = '600 14px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText("Vents d'ouest (les plus fréquents)", 60, 83);
+    }
+    ctx.restore();
     for (const id of choisies) carteVille(id);
-    // les deux phrases s'affichent dès le clic sur « D'où vient l'air ? », pendant que les bulles avancent
+    // les deux phrases s'affichent dès le clic sur « D'où vient l'air ? », pendant que les rubans avancent
     if (air) {
-      ctx.save(); ctx.font = '600 17px Segoe UI, sans-serif'; ctx.textAlign = 'left';
-      let y = 8;
+      ctx.save(); ctx.font = '600 16px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+      let y = 6;
       // en haut à droite : ni la légende (à gauche) ni les fiches des villes (plus bas) ne les cachent
-      for (const [txt, c] of [[T('courants.3.air.brest'), '#0b6aa2'], [T('courants.3.air.quebec'), '#7a3d9a']]) {
-        const w = Math.min(LW - 320, ctx.measureText(txt).width + 24), x0 = LW - 10 - w;
-        ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.strokeStyle = c; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect(x0, y, w, 32, 8); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = c; ctx.fillText(txt, x0 + 12, y + 22);
-        y += 38;
+      for (const [txt, c] of [[T('courants.3.air.brest'), COUL.brest], [T('courants.3.air.quebec'), COUL.quebec]]) {
+        const w = Math.min(LW - 330, ctx.measureText(txt).width + 24), x0 = LW - 10 - w;
+        cartouche(x0, y, w, 30, c);
+        ctx.fillStyle = c; ctx.fillText(txt, x0 + 12, y + 21);
+        y += 36;
       }
       ctx.restore();
     }
@@ -168,15 +282,17 @@ export function sceneBrest({ zone, outils, pied, T, D, el }) {
   const boucle = (t) => { dessiner(t); raf = requestAnimationFrame(boucle); };
   raf = requestAnimationFrame(boucle);
 
-  const proche = (x, y) => ['brest', 'quebec'].find(id => Math.hypot(x - P.px(V[id].lon), y - P.py(V[id].lat)) < 36);
+  const proche = (x, y) => ['brest', 'quebec'].find(id => Math.hypot(x - P.px(V[id].lon), y + 14 - P.py(V[id].lat)) < 36);   // l'épingle monte au-dessus de la ville
   sc.cv.addEventListener('pointerdown', (e) => {
     const [x, y] = sc.versScene(e.clientX, e.clientY);
     const id = proche(x, y);
     if (id) { if (choisies.has(id)) choisies.delete(id); else choisies.add(id); }
   });
+  sc.cv.addEventListener('pointerleave', () => { survol = null; });
   sc.cv.addEventListener('pointermove', (e) => {
     const [x, y] = sc.versScene(e.clientX, e.clientY);
-    sc.cv.style.cursor = proche(x, y) ? 'pointer' : 'default';
+    survol = proche(x, y) || null;
+    sc.cv.style.cursor = survol ? 'pointer' : 'default';
   });
 
   pied.append(el('p', { style: 'font-size:.85rem;color:#5b6b78;margin:4px 0' },
