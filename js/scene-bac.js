@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612152223';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612152242';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -433,19 +433,23 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
       for (let n = 0; n < NG; n++) { traces.x[n * LT + p] = g[2 * n]; traces.z[n * LT + p] = g[2 * n + 1]; }
       traces.pos = (p + 1) % LT; traces.plein = Math.min(LT, traces.plein + 1);
     }
-    ctx.strokeStyle = 'rgba(20,20,20,.35)'; ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    for (let n = 0; n < NG; n++) {
-      for (let j = 0; j < traces.plein - 1; j++) {
+    // traînées : foncées près du grain, de plus en plus pâles vers l'arrière (le sens du courant se lit d'un coup d'œil)
+    ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    for (let j = 0; j < traces.plein - 1; j++) {
+      ctx.strokeStyle = `rgba(20,33,61,${(0.55 * (1 - j / (LT - 1))).toFixed(3)})`;
+      ctx.beginPath();
+      for (let n = 0; n < NG; n++) {
         const a = (traces.pos - 1 - j + 2 * LT) % LT, b = (a - 1 + LT) % LT;
         const xa = traces.x[n * LT + a], xb = traces.x[n * LT + b];
         if (Math.abs(xa - xb) > 0.02) continue;
         ctx.moveTo(px(xa), pz(traces.z[n * LT + a])); ctx.lineTo(px(xb), pz(traces.z[n * LT + b]));
       }
+      ctx.stroke();
     }
-    ctx.stroke();
-    ctx.fillStyle = '#111';
-    for (let n = 0; n < NG; n++) ctx.fillRect(px(g[2 * n]) - 1.6, pz(g[2 * n + 1]) - 1.6, 3.2, 3.2);
+    ctx.fillStyle = '#14213d';
+    ctx.beginPath();
+    for (let n = 0; n < NG; n++) { const x = px(g[2 * n]), y = pz(g[2 * n + 1]); ctx.moveTo(x + 1.9, y); ctx.arc(x, y, 1.9, 0, 6.3); }
+    ctx.fill();
   }
 
   // endroit où tombe l'eau (m), comme le moteur le calcule
@@ -623,49 +627,108 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     }
   }
 
-  function dessinerVent(t) {
-    if (mode !== 'vent' || !image) return;
-    const f = +curVent.input.value;
-    // lampe
-    if (caseLampe.input.checked) {
-      ctx.fillStyle = '#f7d046'; ctx.strokeStyle = '#a0801a'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(150, 60, 22, 0, 7); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = 'rgba(247,208,70,.8)'; ctx.lineWidth = 3;
-      for (let a = 0; a < 8; a++) { const an = a * Math.PI / 4; ctx.beginPath(); ctx.moveTo(150 + 28 * Math.cos(an), 60 + 28 * Math.sin(an)); ctx.lineTo(150 + 38 * Math.cos(an), 60 + 38 * Math.sin(an)); ctx.stroke(); }
-      ctx.fillStyle = '#1b2a35'; ctx.font = '600 16px Segoe UI, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('Lampe (tropiques)', 150, 118);
-    }
-    // glace
-    if (caseGlace.input.checked) {
-      ctx.fillStyle = 'rgba(230,248,255,.95)'; ctx.strokeStyle = '#7fb6d6'; ctx.lineWidth = 2;
-      for (let n = 0; n < 4; n++) { const x = 790 + n * 34, y = BY0 - 14 + (n % 2) * 4; ctx.fillRect(x, y, 28, 24); ctx.strokeRect(x, y, 28, 24); }
-      ctx.fillStyle = '#1b2a35'; ctx.font = '600 16px Segoe UI, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('Glace (pôle)', 856, 140);
-    }
-    // ventilateur et souffle
-    if (f !== 0) {
-      const xf = f > 0 ? 330 : 670, yf = 70, s = Math.sign(f);
-      ctx.save(); ctx.translate(xf, yf);
-      ctx.fillStyle = '#5b6b78'; ctx.fillRect(-6, 0, 12, 60);
-      ctx.rotate(t / 1000 * 6 * Math.abs(f));
-      ctx.fillStyle = '#9fb3c2';
-      for (let a = 0; a < 3; a++) { ctx.rotate(2 * Math.PI / 3); ctx.beginPath(); ctx.ellipse(0, -16, 8, 16, 0, 0, 7); ctx.fill(); }
+  // ---------- étape du vent : lampe, glace, ventilateur, filets d'air ----------
+  // la lampe chauffe la surface sur les 8 premiers cm, la glace refroidit les 5 derniers (voir bac-moteur.js)
+  const LAMPE_X1 = px(0.08), GLACE_X0 = px(0.25);
+  const xVentilo = f => f > 0 ? 370 : 600;      // le ventilateur se met du côté d'où vient le vent
+  function cartoucheTexte(x, y, txt, centre) {
+    ctx.font = '600 15px Segoe UI, sans-serif';
+    const w = ctx.measureText(txt).width + 18, x0 = centre ? x - w / 2 : x;
+    ctx.fillStyle = 'rgba(255,255,255,.94)'; ctx.strokeStyle = '#c3d0da'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.roundRect(x0, y, w, 26, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#1b2a35'; ctx.textAlign = 'left'; ctx.fillText(txt, x0 + 9, y + 18);
+  }
+  function dessinerLampe() {
+    const cl = 184;
+    // la lumière : un cône qui s'arrête à la surface (la couleur de l'eau donne sa température)
+    const g = ctx.createLinearGradient(0, 84, 0, BY0);
+    g.addColorStop(0, 'rgba(255,226,120,.5)'); g.addColorStop(1, 'rgba(255,236,160,.14)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(cl - 30, 84); ctx.lineTo(cl + 30, 84); ctx.lineTo(LAMPE_X1, BY0 - 2); ctx.lineTo(BX0, BY0 - 2); ctx.closePath(); ctx.fill();
+    // pince sur le bord du bac, bras articulé
+    ctx.strokeStyle = '#3d4b56'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(BX0 - 5, HAUT_BAC - 6); ctx.lineTo(92, 58); ctx.lineTo(cl - 6, 42); ctx.stroke();
+    ctx.fillStyle = '#56656f';
+    for (const [x, y] of [[92, 58], [cl - 6, 42]]) { ctx.beginPath(); ctx.arc(x, y, 5.5, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#3d4b56'; ctx.beginPath(); ctx.roundRect(BX0 - 15, HAUT_BAC - 12, 22, 22, 4); ctx.fill();
+    ctx.fillStyle = '#9fb0bd'; ctx.beginPath(); ctx.arc(BX0 - 4, HAUT_BAC - 1, 3, 0, 7); ctx.fill();
+    // abat-jour et ampoule allumée
+    const ga = ctx.createLinearGradient(cl - 34, 0, cl + 34, 0);
+    ga.addColorStop(0, '#2f5d73'); ga.addColorStop(0.4, '#5b97b3'); ga.addColorStop(1, '#264b5d');
+    ctx.fillStyle = ga; ctx.strokeStyle = '#1d3a48'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(cl - 14, 42); ctx.quadraticCurveTo(cl, 33, cl + 14, 42); ctx.lineTo(cl + 33, 84); ctx.lineTo(cl - 33, 84); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,248,210,.98)'; ctx.beginPath(); ctx.ellipse(cl, 84, 30, 5, 0, 0, 7); ctx.fill();
+  }
+  function dessinerGlace() {
+    const n = 4, l = (BX1 - GLACE_X0 - 4) / n, c = l - 7;
+    for (let i = 0; i < n; i++) {
+      const xc = GLACE_X0 + 2 + (i + 0.5) * l;
+      const yc = BY0 + c * 0.2 + Math.sin(tAnim / 900 + i * 1.7) * 1.2 + (i % 2) * 2;   // flotte, en partie sous l'eau
+      const surface = BY0 - yc;                                                        // niveau de l'eau, dans le repère du glaçon
+      ctx.save(); ctx.translate(xc, yc); ctx.rotate(i % 2 ? -0.06 : 0.05);
+      // sous l'eau : transparent, on voit l'eau froide qui se forme dessous
+      ctx.fillStyle = 'rgba(240,250,255,.38)'; ctx.strokeStyle = 'rgba(105,155,188,.9)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.roundRect(-c / 2, -c / 2, c, c, 5); ctx.fill();
+      // hors de l'eau : plus blanc
+      ctx.save(); ctx.beginPath(); ctx.rect(-c, -c, 2 * c, surface + c); ctx.clip();
+      ctx.fillStyle = 'rgba(248,253,255,.88)'; ctx.beginPath(); ctx.roundRect(-c / 2, -c / 2, c, c, 5); ctx.fill();
       ctx.restore();
-      ctx.fillStyle = '#334'; ctx.beginPath(); ctx.arc(xf, yf, 6, 0, 7); ctx.fill();
-      ctx.fillStyle = '#1b2a35'; ctx.font = '600 16px Segoe UI, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('Ventilateur (vent)', xf, 24);
-      // flèches d'air
-      ctx.strokeStyle = 'rgba(80,110,140,.7)'; ctx.lineWidth = 2.5;
-      const L0 = 40, per = 120, dec = (t / 1000 * 60 * Math.abs(f)) % per;
-      for (let y of [BY0 - 22, BY0 - 40]) {
-        for (let x = 0; x < 900; x += per) {
-          let xa = s > 0 ? 360 + x + dec : 640 - x - dec;
-          if (xa < BX0 + 10 || xa > BX1 - 10) continue;
-          ctx.beginPath(); ctx.moveTo(xa, y); ctx.lineTo(xa + s * L0, y);
-          ctx.lineTo(xa + s * (L0 - 8), y - 6); ctx.moveTo(xa + s * L0, y); ctx.lineTo(xa + s * (L0 - 8), y + 6); ctx.stroke();
-        }
+      ctx.beginPath(); ctx.roundRect(-c / 2, -c / 2, c, c, 5); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-c / 2 + 5, -c / 2 + 9); ctx.lineTo(-c / 2 + 5, c / 2 - 8); ctx.moveTo(-c / 2 + 9, -c / 2 + 5); ctx.lineTo(c / 2 - 10, -c / 2 + 5); ctx.stroke();
+      ctx.restore();
+    }
+  }
+  function dessinerVentilateur(f, t) {
+    const xf = xVentilo(f), yf = 78, R = 30;
+    ctx.strokeStyle = '#5b6b78'; ctx.lineWidth = 6; ctx.lineCap = 'butt';           // pied, qui passe derrière le bac
+    ctx.beginPath(); ctx.moveTo(xf, yf + R); ctx.lineTo(xf, BY0 - 1); ctx.stroke();
+    ctx.save(); ctx.translate(xf, yf);
+    ctx.fillStyle = 'rgba(232,239,245,.92)'; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
+    ctx.save(); ctx.rotate(t / 1000 * 7 * f);                                         // plus de vent, pales plus rapides
+    ctx.fillStyle = '#7f98ab';
+    for (let a = 0; a < 3; a++) { ctx.rotate(2 * Math.PI / 3); ctx.beginPath(); ctx.ellipse(0, -14, 8, 14, 0.35, 0, 7); ctx.fill(); }
+    ctx.restore();
+    ctx.strokeStyle = '#46576a'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.stroke();
+    ctx.strokeStyle = 'rgba(70,87,106,.55)'; ctx.lineWidth = 1;                        // cage
+    ctx.beginPath(); ctx.arc(0, 0, R * 0.66, 0, 7); ctx.moveTo(R * 0.33, 0); ctx.arc(0, 0, R * 0.33, 0, 7);
+    for (let a = 0; a < 8; a++) { const an = a * Math.PI / 4; ctx.moveTo(Math.cos(an) * 6, Math.sin(an) * 6); ctx.lineTo(Math.cos(an) * R, Math.sin(an) * R); }
+    ctx.stroke();
+    ctx.fillStyle = '#334'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  // filets d'air : de la sortie du ventilateur au bout du bac, d'autant plus rapides que le vent est fort
+  function dessinerFilets(f, t) {
+    const s = Math.sign(f), F = Math.abs(f), xf = xVentilo(f);
+    const xa = s > 0 ? xf + 36 : BX0 + 10, xb = s > 0 ? BX1 - 10 : xf - 36;
+    const span = xb - xa, v = 70 * F, L = 46 + 14 * F, N = 8, seg = 8;
+    ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+    for (let n = 0; n < N; n++) {
+      const y = 132 + (n % 4) * 9 + (n >= 4 ? 4 : 0);
+      const p = (t / 1000 * v + n * (span + L) / N * 1.37) % (span + L);
+      const tete = s > 0 ? xa + p : xb - p;
+      const yy = x => y + Math.sin((x - s * t / 1000 * v) / 22 + n) * 1.6;
+      for (let j = 0; j < seg; j++) {
+        const x0 = tete - s * L * (1 - j / seg), x1 = tete - s * L * (1 - (j + 1) / seg);
+        if (Math.min(x0, x1) < xa || Math.max(x0, x1) > xb) continue;
+        ctx.strokeStyle = `rgba(45,85,118,${(0.9 * (j + 1) / seg).toFixed(3)})`;
+        ctx.beginPath(); ctx.moveTo(x0, yy(x0)); ctx.lineTo(x1, yy(x1)); ctx.stroke();
+      }
+      if (tete >= xa + 8 && tete <= xb) {                                               // pointe de flèche
+        ctx.strokeStyle = 'rgba(45,85,118,.9)';
+        ctx.beginPath(); ctx.moveTo(tete - s * 7, yy(tete) - 5); ctx.lineTo(tete, yy(tete)); ctx.lineTo(tete - s * 7, yy(tete) + 5); ctx.stroke();
       }
     }
+  }
+  function dessinerVent() {
+    if (mode !== 'vent' || !image) return;
+    const f = +curVent.input.value, t = tAnim;
+    if (caseLampe.input.checked) dessinerLampe();
+    if (caseGlace.input.checked) dessinerGlace();
+    if (f !== 0) { dessinerVentilateur(f, t); dessinerFilets(f, t); }
+    if (caseLampe.input.checked) cartoucheTexte(60, 6, 'Lampe (tropiques)');
+    if (caseGlace.input.checked) cartoucheTexte((GLACE_X0 + BX1) / 2, 88, 'Glace (pôle)', true);
+    if (f !== 0) cartoucheTexte(xVentilo(f), 10, 'Ventilateur (vent)', true);
   }
 
   function dessinerCloison(t) {
@@ -709,12 +772,12 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     // les étiquettes du thermomètre prennent la première place libre : pas sur l'étiquette du gobelet
     // à éviter : le gobelet et son cartouche, la légende des températures
     const G = [...(mode === 'verser' ? obstaclesGob : [])];
-    if (vue === 'temperature') G.push({ x0: 495, x1: 765, y0: 4, y1: 40 });
+    if (vue === 'temperature') G.push({ x0: 765, x1: 985, y0: 0, y1: 50 });
     if (mode === 'vent') {                                   // lampe, glace et ventilateur de l'étape du vent
-      if (caseLampe.input.checked) G.push({ x0: 75, x1: 225, y0: 18, y1: 124 });
-      if (caseGlace.input.checked) G.push({ x0: 788, x1: 924, y0: 124, y1: 186 });
+      if (caseLampe.input.checked) G.push({ x0: 50, x1: 300, y0: 0, y1: 120 });
+      if (caseGlace.input.checked) G.push({ x0: GLACE_X0, x1: BX1, y0: 84, y1: 196 });
       const f = +curVent.input.value;
-      if (f !== 0) { const xf = f > 0 ? 330 : 670; G.push({ x0: xf - 75, x1: xf + 75, y0: 6, y1: 132 }); }
+      if (f !== 0) { const xf = xVentilo(f); G.push({ x0: xf - 80, x1: xf + 80, y0: 8, y1: 40 }, { x0: xf - 36, x1: xf + 36, y0: 40, y1: 112 }); }
     }
     const touche1 = (r, o) => r.x0 < o.x1 + 6 && r.x1 > o.x0 - 6 && r.y0 < o.y1 + 4 && r.y1 > o.y0 - 4;
     const touche = (r, os) => os.some(o => touche1(r, o));
@@ -758,11 +821,13 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     ctx.fillStyle = '#fff'; ctx.font = '600 14px Segoe UI, sans-serif'; ctx.textAlign = 'right'; ctx.fillText('5 cm', BX1 - cm5 - 10, ye + 5);
     ctx.font = '14px Segoe UI, sans-serif'; ctx.fillStyle = '#1b2a35';
     if (vue === 'temperature') {
-      const x0 = 520, w = 220;   // « 60 °C » finit vers 757, l'échelle commence vers 787 : écart net
-      for (let i = 0; i < w; i++) { const c = couleurT(i / w * 60); ctx.fillStyle = `rgb(${c})`; ctx.fillRect(x0 + i, 6, 1.5, 14); }
-      ctx.strokeStyle = '#3a4650'; ctx.lineWidth = 1; ctx.strokeRect(x0, 6, w, 14);
-      ctx.fillStyle = '#1b2a35';
-      for (const v of [0, 20, 40, 60]) ctx.fillText(v + ' °C', x0 + v / 60 * w, 36);
+      const x0 = 787, w = 176;
+      ctx.fillStyle = 'rgba(255,255,255,.94)'; ctx.strokeStyle = '#c3d0da'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect(x0 - 20, 2, w + 40, 46, 7); ctx.fill(); ctx.stroke();
+      for (let i = 0; i < w; i++) { const c = couleurT(i / w * 60); ctx.fillStyle = `rgb(${c})`; ctx.fillRect(x0 + i, 9, 1.5, 12); }
+      ctx.strokeStyle = '#3a4650'; ctx.lineWidth = 1; ctx.strokeRect(x0, 9, w, 12);
+      ctx.fillStyle = '#1b2a35'; ctx.font = '13px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+      for (const v of [0, 20, 40, 60]) ctx.fillText(v + ' °C', x0 + v / 60 * w, 40);
     }
   }
 
@@ -783,7 +848,7 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     dessinerVerre();
     dessinerCloison(t);
     dessinerGobelet(t);
-    dessinerVent(t);
+    dessinerVent();
     dessinerLegende();
     dessinerThermometre();
     // chronomètre : temps calculé depuis le début de l'expérience
