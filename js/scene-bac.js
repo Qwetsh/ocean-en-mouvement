@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612152158';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612152223';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -7,8 +7,12 @@ const COULEURS = {
   rouge: [214, 40, 40], bleu: [29, 95, 209], vert: [42, 157, 75], jaune: [233, 178, 0],
 };
 const NOMS = Object.keys(COULEURS);          // ordre = numéro du champ de colorant dans le moteur
-const EAU = [228, 241, 250];
+const EAU = [212, 232, 246];
 const MAX_GOBELETS = 5;
+// rendu « encre dans l'eau » : opacité selon la concentration (le voile léger reste visible)
+// et cœur jusqu'à 18 % plus foncé ; le colorant reste là où le calcul le place
+const ENCRE_K = new Float32Array(256), ENCRE_F = new Float32Array(256);
+for (let n = 0; n < 256; n++) { const s = n / 255; ENCRE_K[n] = Math.min(1, Math.pow(s, 0.88) * 1.03); ENCRE_F[n] = s > 0.4 ? 1 - (s - 0.4) * 0.3 : 1; }
 const GRILLES = {
   fine: { nx: 200, nz: 80, dt: 0.025 },
   moyenne: { nx: 150, nz: 60, dt: 0.03 },
@@ -48,6 +52,9 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
   let glisse = false, departVerse = null, versementEnCours = false;
   // plusieurs gobelets : endroit choisi (m, null = à gauche), nombre versé, réglages du gobelet en cours
   let xVerse = null, nbGob = 0, gobEnCours = null, placer = false;
+  let versees = [];         // couleur de chaque gobelet versé (pastilles du cartouche)
+  let onde = null;          // là où tombe le filet d'eau : la surface s'y ride { x, vite, actif, fin }
+  let tAnim = 0, tAff = null;   // horloge du dessin (arrêtée quand l'image est figée), température affichée
   let obstaclesGob = [];     // étiquette et corps du gobelet (pour que les étiquettes du thermomètre s'en écartent)
   let traces = null;
   const fond = document.createElement('canvas');
@@ -212,7 +219,7 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     surfLisse = null; surfTemps = 0; surfAffiche = 0; mesureSurface.textContent = '';
     if (mode === 'verser') {
       envoyer({ type: 'remplir', T0: 20 }); envoyer({ type: 'pause', on: true }); enPause = true;
-      nbGob = 0; gobEnCours = null; notePlein.style.display = 'none';
+      nbGob = 0; versees = []; onde = null; gobEnCours = null; notePlein.style.display = 'none';
       btnVerser.disabled = false; curseurGob.input.disabled = false;
     } else if (mode === 'cloison') {
       cloisonPartie = false; cloisonY = 0;
@@ -240,7 +247,7 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
   function verser() {
     if (versementEnCours || nbGob >= MAX_GOBELETS) return;
     btnVerser.disabled = true; curseurGob.input.disabled = true;
-    nbGob++;
+    nbGob++; versees.push(couleur);
     gobEnCours = { couleur, T: Tgob, sale, vite, x: xEffectif(vite) };
     versementEnCours = true; departVerse = performance.now();
     envoyer({ type: 'verser', T: Tgob, S: sale ? 35 : 0, vite, volume: 400, x: gobEnCours.x, c: NOMS.indexOf(couleur) });
@@ -304,9 +311,10 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
             const q = i + k * fnx, o = 4 * (row + i);
             let s = 0, r = 0, g = 0, b = 0;
             for (const [f, c] of L) { const a = f[q] / 255; if (a > 0) { s += a; r += a * c[0]; g += a * c[1]; b += a * c[2]; } }
-            if (s > 1) { r /= s; g /= s; b /= s; s = 1; }
-            const e = 1 - s;
-            d[o] = r + e * EAU[0]; d[o + 1] = g + e * EAU[1]; d[o + 2] = b + e * EAU[2]; d[o + 3] = 255;
+            if (s <= 0) { d[o] = EAU[0]; d[o + 1] = EAU[1]; d[o + 2] = EAU[2]; d[o + 3] = 255; continue; }
+            r /= s; g /= s; b /= s;                     // couleur du mélange
+            const n = s >= 1 ? 255 : (s * 255) | 0, op = ENCRE_K[n], f = ENCRE_F[n], e = 1 - op;
+            d[o] = r * f * op + e * EAU[0]; d[o + 1] = g * f * op + e * EAU[1]; d[o + 2] = b * f * op + e * EAU[2]; d[o + 3] = 255;
           }
         }
       }
@@ -335,6 +343,85 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     x = Math.max(0, Math.min(nx - 1.001, x)); z = Math.max(0, Math.min(nz - 1.001, z));
     const i = x | 0, k = z | 0, ax = x - i, az = z - k, p = i + k * nx, Tt = image.T;
     return (Tt[p] * (1 - ax) + Tt[p + 1] * ax) * (1 - az) + (Tt[p + nx] * (1 - ax) + Tt[p + nx + 1] * ax) * az;
+  }
+
+  // ---------- décor : mur carrelé, paillasse, ombre du bac (dessiné une seule fois) ----------
+  const VERRE = 10;              // épaisseur des parois du bac (px), environ 3,5 mm
+  const HAUT_BAC = BY0 - 50;     // haut des parois
+  function dessinerDecor(c) {
+    const m = c.getTransform();
+    const x0 = -m.e / m.a - 2, x1 = (c.canvas.width - m.e) / m.a + 2;
+    const y0 = -m.f / m.d - 2, y1 = (c.canvas.height - m.f) / m.d + 2;
+    const yP = BY1 + VERRE + 1;                  // dessus de la paillasse
+    let g = c.createLinearGradient(0, y0, 0, yP);
+    g.addColorStop(0, '#f7f9fb'); g.addColorStop(1, '#e6ecf0');
+    c.fillStyle = g; c.fillRect(x0, y0, x1 - x0, yP - y0);
+    c.strokeStyle = 'rgba(30,60,90,.05)'; c.lineWidth = 1;
+    c.beginPath();
+    for (let x = Math.floor(x0 / 70) * 70; x < x1; x += 70) { c.moveTo(x, y0); c.lineTo(x, yP); }
+    for (let y = yP - 70; y > y0; y -= 70) { c.moveTo(x0, y); c.lineTo(x1, y); }
+    c.stroke();
+    g = c.createLinearGradient(0, yP, 0, yP + 14);
+    g.addColorStop(0, '#d3dbe1'); g.addColorStop(1, '#b7c2cb');
+    c.fillStyle = g; c.fillRect(x0, yP, x1 - x0, 14);
+    g = c.createLinearGradient(0, yP + 14, 0, yP + 30);
+    g.addColorStop(0, '#52606c'); g.addColorStop(1, '#3a4650');
+    c.fillStyle = g; c.fillRect(x0, yP + 14, x1 - x0, 16);
+    c.fillStyle = '#dde3e8'; c.fillRect(x0, yP + 30, x1 - x0, Math.max(0, y1 - yP - 30));
+    // ombre du bac sur la paillasse
+    c.save(); c.translate((BX0 + BX1) / 2, yP + 3); c.scale(1, 0.05);
+    const R = (BX1 - BX0) / 2 + 40;
+    g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+    g.addColorStop(0, 'rgba(20,35,50,.4)'); g.addColorStop(1, 'rgba(20,35,50,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, 7); c.fill(); c.restore();
+    // vitre du fond, au-dessus de l'eau, et son bord
+    c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(BX0, HAUT_BAC, BX1 - BX0, BY0 - HAUT_BAC);
+    c.strokeStyle = 'rgba(90,120,140,.3)'; c.beginPath(); c.moveTo(BX0, HAUT_BAC + 6); c.lineTo(BX1, HAUT_BAC + 6); c.stroke();
+  }
+
+  // ---------- parois de verre, devant l'eau ----------
+  function dessinerVerre() {
+    const e = VERRE, xa = BX0 - e, xb = BX1 + e, yb = BY1 + e, yh = HAUT_BAC;
+    const contour = () => { ctx.moveTo(xa, yh); ctx.lineTo(xa, yb - 9); ctx.quadraticCurveTo(xa, yb, xa + 9, yb); ctx.lineTo(xb - 9, yb); ctx.quadraticCurveTo(xb, yb, xb, yb - 9); ctx.lineTo(xb, yh); };
+    ctx.save();
+    ctx.fillStyle = 'rgba(188,218,232,.62)';
+    ctx.beginPath(); contour(); ctx.lineTo(BX1, yh); ctx.lineTo(BX1, BY1); ctx.lineTo(BX0, BY1); ctx.lineTo(BX0, yh); ctx.closePath(); ctx.fill();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(55,85,105,.9)'; ctx.lineWidth = 1.6; ctx.beginPath(); contour(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(55,85,105,.45)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(BX0, yh); ctx.lineTo(BX0, BY1); ctx.lineTo(BX1, BY1); ctx.lineTo(BX1, yh); ctx.stroke();
+    // tranche du verre en haut des parois
+    ctx.fillStyle = 'rgba(236,247,252,.98)'; ctx.strokeStyle = 'rgba(55,85,105,.8)';
+    for (const x of [xa, BX1]) { ctx.beginPath(); ctx.roundRect(x - 0.5, yh - 3, e + 1, 5, 2); ctx.fill(); ctx.stroke(); }
+    // reflets
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(xa + 3.5, yh + 8); ctx.lineTo(xa + 3.5, yb - 12); ctx.moveTo(BX1 + 3.5, yh + 8); ctx.lineTo(BX1 + 3.5, yb - 12); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(xa + 14, yb - 3.5); ctx.lineTo(xb - 14, yb - 3.5); ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------- surface de l'eau : ligne brillante, ménisque contre le verre, rides ----------
+  function dessinerSurface() {
+    const t = tAnim;
+    let A = 0, xi = 0, A2 = 0, sens = 1;
+    if (onde) {
+      const A0 = onde.vite ? 3.4 : 2;
+      A = onde.actif ? A0 : A0 * Math.exp(-(t - onde.fin) / 700);
+      if (!onde.actif && A < 0.05) { onde = null; A = 0; } else xi = onde.x;
+    }
+    if (mode === 'vent' && image) { const f = +curVent.input.value; A2 = Math.abs(f) * 0.55; sens = Math.sign(f) || 1; }
+    ctx.beginPath();
+    for (let x = BX0; x <= BX1; x += 3) {
+      let y = BY0;
+      if (A) { const dd = Math.abs(x - xi); y += A * Math.exp(-dd / 110) * Math.sin(dd / 8 - t / 70); }
+      if (A2) y += A2 * Math.sin(x / 16 - sens * t / 180);
+      y -= 3 * (Math.exp(-(x - BX0) / 4) + Math.exp(-(BX1 - x) / 4));   // l'eau remonte un peu contre le verre
+      if (x === BX0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2.6; ctx.stroke();
+    ctx.save(); ctx.translate(0, 1.9); ctx.strokeStyle = 'rgba(25,75,115,.5)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
   }
 
   function dessinerGrains() {
@@ -367,6 +454,60 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     const x = xVerse == null ? 0.008 + demi : xVerse;
     return Math.max(0.008 + demi, Math.min(0.30 - 0.008 - demi, x));
   }
+  // bécher, dans son propre repère (centre au milieu, y vers le bas)
+  const GW = 64, GH = 88, EP = 3;
+  const BEC = [-GW / 2 - 7, -GH / 2 - 4];                 // bec verseur, en haut à gauche
+  const INT = [[-GW / 2 + EP, -GH / 2 + 2], [GW / 2 - EP, -GH / 2 + 2], [GW / 2 - EP, GH / 2 - EP], [-GW / 2 + EP, GH / 2 - EP]];
+  const H_INT = GH - EP - 2, AIRE_PLEIN = (GW - 2 * EP) * 0.85 * H_INT;   // 400 mL : 85 % de la hauteur
+  const tourner = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+  function sousLigne(poly, yL) {       // partie du polygone sous y = yL
+    const r = [];
+    for (let i = 0; i < poly.length; i++) {
+      const A = poly[i], B = poly[(i + 1) % poly.length], ia = A[1] >= yL, ib = B[1] >= yL;
+      if (ia) r.push(A);
+      if (ia !== ib) { const u = (yL - A[1]) / (B[1] - A[1]); r.push([A[0] + u * (B[0] - A[0]), yL]); }
+    }
+    return r;
+  }
+  function aire(p) { let a = 0; for (let i = 0; i < p.length; i++) { const A = p[i], B = p[(i + 1) % p.length]; a += A[0] * B[1] - B[0] * A[1]; } return Math.abs(a) / 2; }
+  // eau du bécher : surface horizontale, même quand il penche. Penché pour verser, le bec est le point le
+  // plus bas : on ne montre que l'eau qui coule vers lui, en nappe d'autant plus épaisse qu'il en reste.
+  function liquide(ang, reste, verseEnCours) {
+    const P = INT.map(p => tourner(p, ang));
+    let lo = Math.min(...P.map(p => p[1])), hi = Math.max(...P.map(p => p[1]));
+    const cible = reste * AIRE_PLEIN * (verseEnCours ? 0.2 : 1);
+    for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (aire(sousLigne(P, m)) > cible) lo = m; else hi = m; }
+    const yL = (lo + hi) / 2;
+    return { poly: sousLigne(P, yL), yL };
+  }
+  function cheminBecher() {
+    const w = GW / 2, h = GH / 2;
+    ctx.moveTo(BEC[0], BEC[1]); ctx.quadraticCurveTo(-w - 1, -h - 1, -w, -h + 4);
+    ctx.lineTo(-w, h - 6); ctx.quadraticCurveTo(-w, h, -w + 6, h); ctx.lineTo(w - 6, h); ctx.quadraticCurveTo(w, h, w, h - 6);
+    ctx.lineTo(w, -h + 2); ctx.lineTo(w + 3, -h - 1);
+  }
+  function filetEau(S, E, w0, c, tt) {
+    const C = [S[0] - 12, S[1] + 10], N = 14, G = [], D = [], M = [];
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, v = 1 - u;
+      const x = v * v * S[0] + 2 * v * u * C[0] + u * u * E[0], y = v * v * S[1] + 2 * v * u * C[1] + u * u * E[1];
+      const dx = 2 * v * (C[0] - S[0]) + 2 * u * (E[0] - C[0]), dy = 2 * v * (C[1] - S[1]) + 2 * u * (E[1] - C[1]);
+      const n = Math.hypot(dx, dy) || 1, w = w0 / 2 * (1 - 0.45 * u) * (1 + 0.06 * Math.sin(tt / 45 + i * 1.3));
+      G.push([x - dy / n * w, y + dx / n * w]); D.push([x + dy / n * w, y - dx / n * w]); M.push([x - dy / n * w * 0.35, y + dx / n * w * 0.35]);
+    }
+    ctx.fillStyle = `rgba(${c},.92)`;
+    ctx.beginPath(); ctx.moveTo(G[0][0], G[0][1]); for (const p of G) ctx.lineTo(p[0], p[1]); for (const p of D.reverse()) ctx.lineTo(p[0], p[1]); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = Math.max(1, w0 * 0.15); ctx.lineCap = 'round';
+    ctx.beginPath(); M.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+    // gouttes qui rejaillissent à l'arrivée
+    const dirs = [-1, -0.45, 0.4, 0.95, -0.75];
+    dirs.forEach((dd, i) => {
+      const p = (tt / 420 + i / dirs.length) % 1;
+      const gx = E[0] + dd * p * (w0 > 8 ? 26 : 16), gy = BY0 - Math.sin(p * Math.PI) * (w0 > 8 ? 15 : 9);
+      ctx.fillStyle = `rgba(${c},${(0.85 * (1 - p)).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(gx, gy, 2.4 * (1 - p) + 0.8, 0, 7); ctx.fill();
+    });
+  }
   function dessinerGobelet(t) {
     if (mode !== 'verser') return;
     const enCours = versementEnCours && !!image && image.nVerse === nbGob && !image.versementFini;
@@ -378,69 +519,108 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     const attente = versementEnCours && !enCours;            // message envoyé, pas encore commencé
     const verse = enCours && image ? image.verse : 0;
     const g = (enCours || attente) && gobEnCours ? gobEnCours : { couleur, T: Tgob, sale, vite, x: xEffectif(vite) };
-    // le filet d'eau tombe en X : gobelet droit au repos (centre X + 7), penché pendant qu'on verse (X + 47)
-    const X = px(g.x);
+    const X = px(g.x), c = COULEURS[g.couleur];
     if (!enCours) {
       // repère de l'endroit choisi, à la surface
       ctx.fillStyle = 'rgba(11,57,84,.75)';
       ctx.beginPath(); ctx.moveTo(X - 9, BY0 - 14); ctx.lineTo(X + 9, BY0 - 14); ctx.lineTo(X, BY0 - 3); ctx.closePath(); ctx.fill();
     }
-    const ang = enCours ? -1.9 : 0;
-    const cx = enCours ? X + 47 : X + 7, cy = enCours ? 96 : 92;
-    const w = 70, h = 90;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(ang);
+    // position : droit au repos ; pendant qu'on verse, il se penche (de plus en plus en se vidant),
+    // bec au-dessus du bord, et le filet tombe en X
+    const repos = [X + 8, 88];
+    let ang = 0, cx = repos[0], cy = repos[1], r = 0;
+    if (enCours) {
+      r = Math.min(1, Math.max(0, (t - departVerse) / 350));
+      const a = -(2.0 + 0.4 * verse), b = tourner(BEC, a);
+      ang = a * r; cx = repos[0] + (X + 16 - b[0] - repos[0]) * r; cy = repos[1] + (118 - b[1] - repos[1]) * r;
+    }
     const plein = nbGob >= MAX_GOBELETS && !versementEnCours;
     const reste = plein ? 0 : 1 - verse;
-    if (reste > 0.01) {
-      const c = COULEURS[g.couleur];
-      ctx.fillStyle = `rgb(${c})`;
-      const hy = h * 0.85 * reste;
-      ctx.beginPath(); ctx.moveTo(-w / 2 + 8 * (1 - hy / h), h / 2 - hy); ctx.lineTo(-w / 2 + 8, h / 2); ctx.lineTo(w / 2 - 8, h / 2); ctx.lineTo(w / 2 - 8 * (1 - hy / h), h / 2 - hy); ctx.closePath(); ctx.fill();
-    }
-    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.strokeStyle = '#4a5a66'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(-w / 2, -h / 2); ctx.lineTo(-w / 2 + 8, h / 2); ctx.lineTo(w / 2 - 8, h / 2); ctx.lineTo(w / 2, -h / 2); ctx.stroke();
+    // le fond du verre, derrière l'eau
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
+    ctx.fillStyle = 'rgba(225,240,248,.45)'; ctx.beginPath(); cheminBecher(); ctx.closePath(); ctx.fill();
     ctx.restore();
-    // bec du gobelet (coin haut gauche, après rotation)
-    const bx = cx + (-w / 2) * Math.cos(ang) - (-h / 2) * Math.sin(ang);
-    const by = cy + (-w / 2) * Math.sin(ang) + (-h / 2) * Math.cos(ang);
-    if (enCours) {
-      const c = COULEURS[g.couleur];
-      ctx.strokeStyle = `rgba(${c},.9)`; ctx.lineWidth = g.vite ? 14 : 5; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(bx, by);
-      ctx.quadraticCurveTo(bx - 14, by + 10, bx - 16 + Math.sin(t / 80) * 1.5, BY0 + 2); ctx.stroke();
+    // eau du bécher
+    if (reste > 0.005) {
+      const L = liquide(ang, reste, enCours);
+      if (L.poly.length > 2) {
+        ctx.save(); ctx.translate(cx, cy);
+        ctx.fillStyle = `rgba(${c},.93)`;
+        ctx.beginPath(); L.poly.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill();
+        const surf = L.poly.filter(p => Math.abs(p[1] - L.yL) < 0.01).map(p => p[0]);
+        if (surf.length >= 2) {
+          ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(Math.min(...surf) + 1, L.yL + 1); ctx.lineTo(Math.max(...surf) - 1, L.yL + 1); ctx.stroke();
+        }
+        ctx.restore();
+      }
     }
-    // étiquette du gobelet : elle le suit, à sa droite, ou à sa gauche s'il n'y a pas la place ;
-    // les étiquettes du thermomètre s'écartent ensuite d'elle (voir dessinerThermometre)
-    const l1 = 'Gobelet : 400 mL', l2 = g.T + ' °C' + (g.sale ? ', eau salée' : ''), l3 = 'Gobelets versés : ' + nbGob + ' sur ' + MAX_GOBELETS;
+    // le verre du bécher et ses graduations
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
+    ctx.strokeStyle = '#46576a'; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath(); cheminBecher(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(40,55,65,.75)'; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let k = 1; k <= 8; k++) {
+      const y = GH / 2 - EP - 0.85 * H_INT * k / 8;
+      ctx.moveTo(GW / 2 - (k % 2 ? 11 : 18), y); ctx.lineTo(GW / 2 - 4, y);
+    }
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(40,55,65,.85)'; ctx.font = '600 9px Segoe UI, sans-serif'; ctx.textAlign = 'right';
+    for (const k of [4, 8]) ctx.fillText(String(k * 50), GW / 2 - 21, GH / 2 - EP - 0.85 * H_INT * k / 8 + 3);
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-GW / 2 + 6, -GH / 2 + 9); ctx.lineTo(-GW / 2 + 6, GH / 2 - 11); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(GW / 2 - 5, -GH / 2 + 9); ctx.lineTo(GW / 2 - 5, GH / 2 - 30); ctx.stroke();
+    ctx.restore();
+    // filet d'eau et rides à la surface
+    if (enCours && r >= 1) {
+      const b = tourner(BEC, ang);
+      filetEau([cx + b[0], cy + b[1]], [X + Math.sin(tAnim / 80) * 1.5, BY0 + 2], g.vite ? 14 : 6, c, tAnim);
+      onde = { x: X, vite: g.vite, actif: true, fin: tAnim };
+    } else if (onde && onde.actif) { onde.actif = false; onde.fin = tAnim; }
+    // encombrement du bécher (droit ou penché)
+    const coins = [[-GW / 2 - 8, -GH / 2 - 5], [GW / 2 + 4, -GH / 2 - 5], [GW / 2 + 4, GH / 2], [-GW / 2 - 8, GH / 2]].map(p => tourner(p, ang));
+    const gx0 = cx + Math.min(...coins.map(p => p[0])), gx1 = cx + Math.max(...coins.map(p => p[0]));
+    const gy0 = cy + Math.min(...coins.map(p => p[1])), gy1 = cy + Math.max(...coins.map(p => p[1]));
+    // cartouche du gobelet : il le suit, à sa droite, ou à sa gauche s'il n'y a pas la place ;
+    // les étiquettes du thermomètre s'écartent ensuite de lui (voir dessinerThermometre)
+    const l1 = 'Gobelet : 400 mL', l2 = g.T + ' °C' + (g.sale ? ', eau salée' : ''), l3 = 'Versés :';
     ctx.font = '600 17px Segoe UI, sans-serif';
-    let lw = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width);
+    const w12 = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width);
     ctx.font = '14px Segoe UI, sans-serif';
-    lw = Math.max(lw, ctx.measureText(l3).width);
-    // à droite du gobelet (cx : droit ou penché), sinon à gauche ; et de préférence pas à travers le tube du thermomètre
+    const w3 = ctx.measureText(l3).width;
+    const lw = Math.max(w12, w3 + 8 + MAX_GOBELETS * 18) + 20;
+    const Y0 = 40, HC = 76;
+    // à droite du gobelet, sinon à gauche ; et de préférence pas à travers le tube du thermomètre
     const tbx = px(thermo.x), tbz = pz(thermo.z);
-    const tube = x => x < tbx + 10 && x + lw > tbx - 10 && tbz - 150 < 110 && tbz > 44;
+    const tube = x => x < tbx + 10 && x + lw > tbx - 10 && tbz - 150 < Y0 + HC && tbz > Y0;
     const tient = x => x >= 6 && x + lw <= LW - 6;
-    const dxG = enCours ? 55 : 36;
-    const surGob = x => x < cx + dxG + 6 && x + lw > cx - dxG - 6;
-    const xd = cx + 60, xg = cx - 60 - lw;
-    // si le tube gêne des deux côtés : juste au-delà du tube, du côté du gobelet
-    const xa = tbx < cx ? tbx + 16 : tbx - 16 - lw;
+    const surGob = x => x < gx1 + 6 && x + lw > gx0 - 6;
+    const xd = gx1 + 14, xg = gx0 - 14 - lw;
+    // si le tube gêne des deux côtés : juste à côté du tube, du côté libre
+    const xa = tbx < cx ? [tbx + 16, tbx - 16 - lw] : [tbx - 16 - lw, tbx + 16];
     // (sans « ?? », pour les navigateurs anciens)
     const premier = (...v) => v.find(e => e !== undefined);
     const ex = premier([xd, xg].find(x => tient(x) && !tube(x)),
-      [xa].find(x => tient(x) && !tube(x) && !surGob(x)),
+      xa.find(x => tient(x) && !tube(x) && !surGob(x)),
       [xd, xg].find(tient), Math.max(6, Math.min(LW - 6 - lw, xd)));
-    // ce que les étiquettes du thermomètre doivent éviter : l'étiquette et le gobelet lui-même (droit ou penché)
-    const dy = enCours ? 48 : 46;
-    obstaclesGob = [{ x0: ex, x1: ex + lw, y0: 44, y1: 110 }, { x0: cx - dxG, x1: cx + dxG, y0: cy - dy, y1: cy + dy }];
+    obstaclesGob = [{ x0: ex, x1: ex + lw, y0: Y0, y1: Y0 + HC }, { x0: gx0, x1: gx1, y0: gy0, y1: gy1 }];
+    ctx.fillStyle = 'rgba(255,255,255,.94)'; ctx.strokeStyle = '#c3d0da'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.roundRect(ex, Y0, lw, HC, 8); ctx.fill(); ctx.stroke();
     ctx.textAlign = 'left';
     ctx.fillStyle = '#1b2a35'; ctx.font = '600 17px Segoe UI, sans-serif';
-    ctx.fillText(l1, ex, 62);
-    ctx.fillText(l2, ex, 84);
+    ctx.fillText(l1, ex + 10, Y0 + 22);
+    ctx.fillText(l2, ex + 10, Y0 + 44);
     ctx.font = '14px Segoe UI, sans-serif'; ctx.fillStyle = '#5b6b78';
-    ctx.fillText(l3, ex, 104);
+    ctx.fillText(l3, ex + 10, Y0 + 66);
+    const xp = ex + 10 + w3 + 8 + 7;
+    for (let i = 0; i < MAX_GOBELETS; i++) {
+      const v = versees[i];
+      ctx.beginPath(); ctx.arc(xp + i * 18, Y0 + 61, 6.5, 0, 7);
+      ctx.fillStyle = v ? `rgb(${COULEURS[v]})` : '#fff'; ctx.fill();
+      ctx.strokeStyle = v ? 'rgba(0,0,0,.3)' : '#9fb0bd'; ctx.lineWidth = 1.3; ctx.stroke();
+    }
   }
 
   function dessinerVent(t) {
@@ -496,24 +676,39 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
       if (a >= 1) return;
     }
     const x = (BX0 + BX1) / 2;
-    ctx.fillStyle = '#7d8b96'; ctx.fillRect(x - 5, BY0 - 50 - cloisonY, 10, BY1 - BY0 + 54);
-    ctx.fillStyle = '#5b6b78'; ctx.fillRect(x - 14, BY0 - 58 - cloisonY, 28, 12);
+    const g = ctx.createLinearGradient(x - 6, 0, x + 6, 0);
+    g.addColorStop(0, '#7d8b96'); g.addColorStop(0.45, '#c9d2d9'); g.addColorStop(1, '#6f7d88');
+    ctx.fillStyle = g; ctx.strokeStyle = '#4a5866'; ctx.lineWidth = 1;
+    ctx.fillRect(x - 6, BY0 - 50 - cloisonY, 12, BY1 - BY0 + 54); ctx.strokeRect(x - 6, BY0 - 50 - cloisonY, 12, BY1 - BY0 + 54);
+    ctx.fillStyle = '#4f5d69'; ctx.beginPath(); ctx.roundRect(x - 16, BY0 - 60 - cloisonY, 32, 13, 4); ctx.fill();
   }
 
   function dessinerThermometre() {
     const bx = px(thermo.x), bz = pz(thermo.z);
     const haut = 150;
-    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.strokeStyle = '#3a4650'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(bx - 6, bz - haut, 12, haut, 6); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(bx, bz, 9, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillRect(bx - 2.5, bz - haut + 20, 5, haut - 22);
-    // étiquette au-dessus du thermomètre
     const t = thermo.z <= 0.12 ? temperatureEn(thermo.x, thermo.z) : null;
+    // la colonne monte et descend avec la température (0 à 60 °C, 2 px par degré), en douceur
+    const cible = t == null ? 20 : t;
+    tAff = tAff == null || fige ? cible : tAff + (cible - tAff) * 0.18;
+    ctx.fillStyle = 'rgba(240,247,251,.96)'; ctx.strokeStyle = '#3a4650'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.roundRect(bx - 7, bz - haut, 14, haut, 7); ctx.fill(); ctx.stroke();
+    const y0 = bz - 18, yc = y0 - Math.max(0, Math.min(62, tAff)) * 2;
+    ctx.fillStyle = '#c0392b'; ctx.fillRect(bx - 2.5, yc, 5, bz - yc);
+    ctx.strokeStyle = 'rgba(40,55,65,.75)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let v = 0; v <= 60; v += 5) { const y = y0 - v * 2, L = v % 20 === 0 ? 3.8 : v % 10 === 0 ? 2.6 : 1.5; ctx.moveTo(bx + 6.5 - L, y); ctx.lineTo(bx + 6.5, y); }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(bx - 4.6, bz - haut + 8); ctx.lineTo(bx - 4.6, bz - 16); ctx.stroke();
+    const gb = ctx.createRadialGradient(bx - 3, bz - 3, 1, bx, bz, 10);
+    gb.addColorStop(0, '#f08a7a'); gb.addColorStop(0.5, '#c0392b'); gb.addColorStop(1, '#8e2318');
+    ctx.fillStyle = gb; ctx.strokeStyle = '#3a4650'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(bx, bz, 10, 0, 7); ctx.fill(); ctx.stroke();
+    // étiquette au-dessus du thermomètre
     const txt = t == null ? '--' : nombreFR(t) + ' °C';
     // les étiquettes du thermomètre prennent la première place libre : pas sur l'étiquette du gobelet
-    // à éviter : le gobelet et son étiquette, l'échelle « 5 cm », la légende des températures
-    const cm5 = 5 / 30 * (BX1 - BX0);
-    const G = [...(mode === 'verser' ? obstaclesGob : []), { x0: BX1 - cm5 - 18, x1: BX1 + 4, y0: 4, y1: 38 }];
+    // à éviter : le gobelet et son cartouche, la légende des températures
+    const G = [...(mode === 'verser' ? obstaclesGob : [])];
     if (vue === 'temperature') G.push({ x0: 495, x1: 765, y0: 4, y1: 40 });
     if (mode === 'vent') {                                   // lampe, glace et ventilateur de l'étape du vent
       if (caseLampe.input.checked) G.push({ x0: 75, x1: 225, y0: 18, y1: 124 });
@@ -556,11 +751,12 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
 
   function dessinerLegende() {
     ctx.textAlign = 'left'; ctx.font = '14px Segoe UI, sans-serif'; ctx.fillStyle = '#1b2a35';
-    // échelle
-    const cm5 = 5 / 30 * (BX1 - BX0);
-    ctx.strokeStyle = '#1b2a35'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(BX1 - cm5, 12); ctx.lineTo(BX1, 12); ctx.moveTo(BX1 - cm5, 6); ctx.lineTo(BX1 - cm5, 18); ctx.moveTo(BX1, 6); ctx.lineTo(BX1, 18); ctx.stroke();
-    ctx.textAlign = 'center'; ctx.fillText('5 cm', BX1 - cm5 / 2, 34);
+    // échelle, sur le chant de la paillasse : jamais cachée par le gobelet ni par une étiquette
+    const cm5 = 5 / 30 * (BX1 - BX0), ye = BY1 + VERRE + 23;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(BX1 - cm5, ye); ctx.lineTo(BX1, ye); ctx.moveTo(BX1 - cm5, ye - 5); ctx.lineTo(BX1 - cm5, ye + 5); ctx.moveTo(BX1, ye - 5); ctx.lineTo(BX1, ye + 5); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '600 14px Segoe UI, sans-serif'; ctx.textAlign = 'right'; ctx.fillText('5 cm', BX1 - cm5 - 10, ye + 5);
+    ctx.font = '14px Segoe UI, sans-serif'; ctx.fillStyle = '#1b2a35';
     if (vue === 'temperature') {
       const x0 = 520, w = 220;   // « 60 °C » finit vers 757, l'échelle commence vers 787 : écart net
       for (let i = 0; i < w; i++) { const c = couleurT(i / w * 60); ctx.fillStyle = `rgb(${c})`; ctx.fillRect(x0 + i, 6, 1.5, 14); }
@@ -572,8 +768,8 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
 
   function dessiner(t) {
     sc.debut();
-    // bac
-    ctx.fillStyle = '#f9fbfd'; ctx.fillRect(BX0 - 14, BY0 - 50, BX1 - BX0 + 28, BY1 - BY0 + 64);
+    if (!fige) tAnim = t;
+    sc.fond('decor', dessinerDecor);
     if (rendreChamp()) {
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(fond, BX0, BY0, BX1 - BX0, BY1 - BY0);
@@ -583,10 +779,8 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
       ctx.fillText('Préparation du bac…', (BX0 + BX1) / 2, (BY0 + BY1) / 2);
     }
     dessinerGrains();
-    // parois de verre
-    ctx.strokeStyle = '#6b7d8a'; ctx.lineWidth = 6; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(BX0 - 3, BY0 - 50); ctx.lineTo(BX0 - 3, BY1 + 3); ctx.lineTo(BX1 + 3, BY1 + 3); ctx.lineTo(BX1 + 3, BY0 - 50); ctx.stroke();
-    ctx.strokeStyle = 'rgba(11,57,84,.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(BX0, BY0); ctx.lineTo(BX1, BY0); ctx.stroke();
+    dessinerSurface();
+    dessinerVerre();
     dessinerCloison(t);
     dessinerGobelet(t);
     dessinerVent(t);
