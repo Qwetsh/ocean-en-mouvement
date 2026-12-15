@@ -1,5 +1,5 @@
 // Scène du bac virtuel : verser un gobelet, retirer une cloison, faire souffler le vent.
-import { canvasScene, curseur, bascule, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612152253';
+import { canvasScene, curseur, bascule, caseACocher, nombreFR, plusOptions } from './ui.js?v=202612152305';
 
 const LW = 1000, LH = 560;
 const BX0 = 70, BX1 = 930, BY0 = 170, BY1 = 514;   // eau dans le repère de la scène
@@ -222,7 +222,7 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
       nbGob = 0; versees = []; onde = null; gobEnCours = null; notePlein.style.display = 'none';
       btnVerser.disabled = false; curseurGob.input.disabled = false;
     } else if (mode === 'cloison') {
-      cloisonPartie = false; cloisonY = 0;
+      cloisonPartie = false; cloisonY = 0; clearTimeout(minuteurCloison);
       curG.input.disabled = false; curD.input.disabled = false; btnRetirer.disabled = false;
       preparerCloison();
     } else {
@@ -239,10 +239,13 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     if (cloisonPartie) return;
     envoyer({ type: 'cloison', TG, TD }); envoyer({ type: 'pause', on: true }); enPause = true;
   }
+  let minuteurCloison = 0;
   function retirer() {
     cloisonPartie = true; anim = performance.now();
     curG.input.disabled = true; curD.input.disabled = true; btnRetirer.disabled = true;
-    envoyer({ type: 'retirer' }); envoyer({ type: 'pause', on: fige }); enPause = false;
+    // le calcul part quand le bas de la plaque quitte l'eau : l'eau ne traverse jamais la cloison
+    clearTimeout(minuteurCloison);
+    minuteurCloison = setTimeout(() => { envoyer({ type: 'retirer' }); envoyer({ type: 'pause', on: fige }); enPause = false; }, aSortie * DUREE_CLOISON);
   }
   function verser() {
     if (versementEnCours || nbGob >= MAX_GOBELETS) return;
@@ -288,17 +291,19 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     if (vue === 'colorant') {
       if (mode === 'cloison') {
         const c1 = couleurDye(couleurG), c0 = couleurDye(couleurD);
-        const lut = new Uint8Array(256 * 3);
+        // eau colorée : 14 % d'eau claire dans la teinte, mélange relevé pour passer par un violet net
+        // (pas par un brun terne), et un fondu de 6 % du haut vers le bas, comme de l'eau vue à travers le verre
+        const lut = new Float32Array(256 * 3);
         for (let n = 0; n < 256; n++) {
-          const a = n / 255;
-          for (let j = 0; j < 3; j++) lut[3 * n + j] = c0[j] + (c1[j] - c0[j]) * a;
+          const a = n / 255, rel = 1 + 0.25 * 4 * a * (1 - a);
+          for (let j = 0; j < 3; j++) lut[3 * n + j] = Math.min(255, (c0[j] + (c1[j] - c0[j]) * a) * rel) * 0.86 + EAU[j] * 0.14;
         }
         const dye = image.dyes[0] || new Uint8Array(fnx * fnz);
         for (let k = 0; k < fnz; k++) {
-          const row = (fnz - 1 - k) * fnx;
+          const row = (fnz - 1 - k) * fnx, fz = 0.94 + 0.12 * k / Math.max(1, fnz - 1);   // k = 0 au fond
           for (let i = 0; i < fnx; i++) {
             const v = dye[i + k * fnx], o = 4 * (row + i);
-            d[o] = lut[3 * v]; d[o + 1] = lut[3 * v + 1]; d[o + 2] = lut[3 * v + 2]; d[o + 3] = 255;
+            d[o] = Math.min(255, lut[3 * v] * fz); d[o + 1] = Math.min(255, lut[3 * v + 1] * fz); d[o + 2] = Math.min(255, lut[3 * v + 2] * fz); d[o + 3] = 255;
           }
         }
       } else {
@@ -731,19 +736,101 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     if (f !== 0) cartoucheTexte(xVentilo(f), 10, 'Ventilateur (vent)', true);
   }
 
+  const DUREE_CLOISON = 1100, MONTEE = 420;
+  const lisse = a => a * a * (3 - 2 * a);
+  const montee = t => cloisonPartie ? MONTEE * lisse(Math.min(1, (t - anim) / DUREE_CLOISON)) : 0;
+  // moment où le bas de la plaque quitte l'eau (calculé une fois)
+  const aSortie = (() => { let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (MONTEE * lisse(m) < BY1 + 4 - BY0) lo = m; else hi = m; } return hi; })();
   function dessinerCloison(t) {
     if (mode !== 'cloison') return;
-    if (cloisonPartie) {
-      const a = Math.min(1, (t - anim) / 700);
-      cloisonY = a * 420;
-      if (a >= 1) return;
+    const x = (BX0 + BX1) / 2, tc = cloisonPartie ? t - anim : 0;
+    cloisonY = montee(t);
+    const a = cloisonPartie ? Math.min(1, tc / DUREE_CLOISON) : 0;
+    if (a < 1) {
+      ctx.save();
+      ctx.globalAlpha = a > 0.7 ? 1 - (a - 0.7) / 0.3 : 1;              // s'efface au-dessus du bac
+      const y0 = BY0 - 50 - cloisonY, h = BY1 - BY0 + 54;
+      const g = ctx.createLinearGradient(x - 7, 0, x + 7, 0);
+      g.addColorStop(0, 'rgba(112,126,138,.95)'); g.addColorStop(0.4, 'rgba(214,222,228,.95)'); g.addColorStop(1, 'rgba(100,114,126,.95)');
+      ctx.fillStyle = g; ctx.strokeStyle = '#4a5866'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(x - 7, y0, 14, h, 3); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x - 2, y0 + 6); ctx.lineTo(x - 2, y0 + h - 6); ctx.stroke();
+      // poignée
+      ctx.fillStyle = '#4f5d69';
+      ctx.fillRect(x - 3, y0 - 12, 6, 13);
+      ctx.beginPath(); ctx.roundRect(x - 20, y0 - 24, 40, 14, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.roundRect(x - 16, y0 - 22, 32, 4, 2); ctx.fill();
+      ctx.restore();
     }
-    const x = (BX0 + BX1) / 2;
-    const g = ctx.createLinearGradient(x - 6, 0, x + 6, 0);
-    g.addColorStop(0, '#7d8b96'); g.addColorStop(0.45, '#c9d2d9'); g.addColorStop(1, '#6f7d88');
-    ctx.fillStyle = g; ctx.strokeStyle = '#4a5866'; ctx.lineWidth = 1;
-    ctx.fillRect(x - 6, BY0 - 50 - cloisonY, 12, BY1 - BY0 + 54); ctx.strokeRect(x - 6, BY0 - 50 - cloisonY, 12, BY1 - BY0 + 54);
-    ctx.fillStyle = '#4f5d69'; ctx.beginPath(); ctx.roundRect(x - 16, BY0 - 60 - cloisonY, 32, 13, 4); ctx.fill();
+    // gouttes : elles se détachent du bas de la plaque quand il sort de l'eau, et retombent dans le bac
+    if (cloisonPartie) {
+      const ts = aSortie * DUREE_CLOISON;
+      ctx.fillStyle = 'rgba(190,215,235,.95)'; ctx.strokeStyle = 'rgba(70,100,130,.6)'; ctx.lineWidth = 1;
+      for (let k = 0; k < 5; k++) {
+        const td = ts + 60 + k * 130, dt = (tc - td) / 1000;
+        if (dt < 0) continue;
+        const yb = BY1 + 4 - MONTEE * lisse(Math.min(1, td / DUREE_CLOISON));
+        const y = yb + 4 + 0.5 * 2600 * dt * dt;
+        if (y > BY0) continue;
+        const xg = x + [-3, 2, -1, 4, 0][k];
+        ctx.beginPath(); ctx.moveTo(xg, y - 6); ctx.quadraticCurveTo(xg + 3.6, y, xg, y + 3.2); ctx.quadraticCurveTo(xg - 3.6, y, xg, y - 6); ctx.fill(); ctx.stroke();
+      }
+    }
+  }
+
+  // étiquettes de départ (avant le retrait), légende des couleurs (après), repères « surface » et « fond »
+  let zonesCloison = [];
+  function pastilleTexte(x, y, couleurNom, txt) {
+    ctx.fillStyle = `rgb(${COULEURS[couleurNom]})`; ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(x + 7, y, 7, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#1b2a35'; ctx.textAlign = 'left'; ctx.fillText(txt, x + 19, y + 5);
+    return 19 + ctx.measureText(txt).width;
+  }
+  function dessinerReperesCloison(t) {
+    zonesCloison = [];
+    if (mode !== 'cloison') return;
+    ctx.save();
+    const tc = cloisonPartie ? t - anim : 0;
+    // avant le retrait (et pendant la montée) : « Eau à 40 °C » de chaque côté, près des parois
+    const fin = cloisonPartie ? 1 - Math.min(1, tc / 900) : 1;
+    if (fin > 0) {
+      ctx.globalAlpha = fin; ctx.font = '600 16px Segoe UI, sans-serif';
+      for (const [nom, T0, gauche] of [[couleurG, TG, true], [couleurD, TD, false]]) {
+        const txt = 'Eau à ' + T0 + ' °C', w = ctx.measureText(txt).width + 19 + 20, h = 30;
+        const x0 = gauche ? BX0 + 16 : BX1 - 16 - w, y0 = BY0 - 42;
+        ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.strokeStyle = '#c3d0da'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(x0, y0, w, h, 7); ctx.fill(); ctx.stroke();
+        pastilleTexte(x0 + 10, y0 + h / 2, nom, txt);
+        zonesCloison.push({ x0, x1: x0 + w, y0, y1: y0 + h });
+      }
+      ctx.globalAlpha = 1;
+    }
+    // après le retrait : la couleur dit d'où vient l'eau, pas sa température (c'est le thermomètre qui la donne)
+    if (cloisonPartie && vue === 'colorant') {
+      ctx.globalAlpha = Math.min(1, Math.max(0, (tc - 500) / 700));
+      ctx.font = '600 15px Segoe UI, sans-serif';
+      const debut = 'Couleur = eau de départ :', t1 = TG + ' °C', t2 = TD + ' °C';
+      const w = ctx.measureText(debut).width + ctx.measureText(t1).width + ctx.measureText(t2).width + 2 * 19 + 52, h = 32;
+      const x0 = BX0, y0 = 8;
+      ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.strokeStyle = '#c3d0da'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect(x0, y0, w, h, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1b2a35'; ctx.textAlign = 'left'; ctx.fillText(debut, x0 + 12, y0 + 21);
+      let x = x0 + 12 + ctx.measureText(debut).width + 12;
+      x += pastilleTexte(x, y0 + h / 2, couleurG, t1) + 14;
+      pastilleTexte(x, y0 + h / 2, couleurD, t2);
+      zonesCloison.push({ x0, x1: x0 + w, y0, y1: y0 + h });
+      ctx.globalAlpha = 1;
+    }
+    // repères de profondeur, contre la paroi gauche, dans l'eau : texte blanc cerné, lisible sur toutes les couleurs
+    ctx.font = '700 14px Segoe UI, sans-serif'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
+    for (const [txt, y] of [['surface', BY0 + 16], ['fond', BY1 - 12]]) {
+      ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(BX0 + 2, y - 4); ctx.lineTo(BX0 + 12, y - 4); ctx.stroke();
+      ctx.strokeStyle = 'rgba(15,25,40,.6)'; ctx.lineWidth = 3.5; ctx.strokeText(txt, BX0 + 16, y);
+      ctx.fillStyle = '#fff'; ctx.fillText(txt, BX0 + 16, y);
+    }
+    ctx.restore();
   }
 
   function dessinerThermometre() {
@@ -771,7 +858,7 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     const txt = t == null ? '--' : nombreFR(t) + ' °C';
     // les étiquettes du thermomètre prennent la première place libre : pas sur l'étiquette du gobelet
     // à éviter : le gobelet et son cartouche, la légende des températures
-    const G = [...(mode === 'verser' ? obstaclesGob : [])];
+    const G = [...(mode === 'verser' ? obstaclesGob : []), ...zonesCloison];
     if (vue === 'temperature') G.push({ x0: 765, x1: 985, y0: 0, y1: 50 });
     if (mode === 'vent') {                                   // lampe, glace et ventilateur de l'étape du vent
       if (caseLampe.input.checked) G.push({ x0: 50, x1: 300, y0: 0, y1: 120 });
@@ -847,6 +934,7 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
     dessinerSurface();
     dessinerVerre();
     dessinerCloison(t);
+    dessinerReperesCloison(t);
     dessinerGobelet(t);
     dessinerVent();
     dessinerLegende();
@@ -898,7 +986,7 @@ export function sceneBac({ zone, outils, extra, T, D, el, mode }) {
       recommencer();
     },
     detruire() {
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(raf); clearTimeout(minuteurCloison);
       if (worker) { worker.postMessage({ type: 'arret' }); worker.terminate(); }
       sc.arreter();
     },
