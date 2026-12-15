@@ -20,7 +20,9 @@
 # - [<étape>.asavoir.5]        encadré « À savoir » affiché sous la question ;
 # - [<étape>.asavoir-replie.5] encadré « À savoir » replié sous la question.
 # [<étape>.intro] s'affiche au-dessus de la consigne, pour toutes les questions de l'étape.
-# [fin.courants] et [fin.cyclones] s'affichent sous la question 6, dernière question obligatoire.
+# [fin.courants] et [fin.cyclones] s'affichent sous la question 6, dernière question obligatoire
+# (version « une mission notée »). Avec l'adresse ...?version=reunion, ce sont [fin.courants.reunion]
+# et [fin.cyclones.reunion] (version avec réunion entre groupes).
 # Une consigne : 3 ou 4 lignes numérotées au plus, une action par ligne, « clique » (ordinateur). Pas d'émoji.
 
 [accueil.titre]
@@ -63,12 +65,24 @@ Bonus {n} sur {total}
 Ce que la simulation simplifie
 
 [fin.courants]
+**Mission terminée.** Au ticket de sortie, tu devras expliquer :
+1. où va de l'eau froide versée dans de l'eau tiède, et pourquoi ;
+2. pourquoi l'hiver est plus doux à Brest qu'à Québec.
+Ensuite, faites l'autre mission en bonus : bouton « Accueil », puis « Mission Cyclones » (cochez « bonus » sur sa feuille). S'il reste du temps : onglet « Bonus ».
+
+[fin.cyclones]
+**Mission terminée.** Au ticket de sortie, tu devras expliquer :
+1. les deux conditions pour qu'un cyclone naisse ;
+2. pourquoi un cyclone faiblit quand il arrive sur un continent.
+Ensuite, faites l'autre mission en bonus : bouton « Accueil », puis « Mission Courants » (cochez « bonus » sur sa feuille). S'il reste du temps : onglet « Bonus ».
+
+[fin.courants.reunion]
 **Mission terminée.** Préparez la réunion. Vous devrez expliquer à l'autre groupe :
 1. où va de l'eau froide versée dans de l'eau tiède, et pourquoi ;
 2. pourquoi l'hiver est plus doux à Brest qu'à Québec.
 S'il reste du temps : onglet « Bonus ».
 
-[fin.cyclones]
+[fin.cyclones.reunion]
 **Mission terminée.** Préparez la réunion. Vous devrez expliquer à l'autre groupe :
 1. les deux conditions pour qu'un cyclone naisse ;
 2. pourquoi un cyclone faiblit quand il arrive sur un continent.
