@@ -1,10 +1,11 @@
 // Application « Océan en mouvement » : chargement, accueil, missions et étapes.
-import { lireTextes, enHTML, remplacer } from './textes.js?v=202612160700';
-import { sceneBac } from './scene-bac.js?v=202612160700';
-import { sceneBrest } from './scene-brest.js?v=202612160700';
-import { sceneOceans } from './scene-oceans.js?v=202612160700';
-import { sceneCyclone } from './scene-cyclone.js?v=202612160700';
-import { sceneFlorence } from './scene-florence.js?v=202612160700';
+import { lireTextes, enHTML, remplacer } from './textes.js?v=202612160753';
+import { sceneBac } from './scene-bac.js?v=202612160753';
+import { sceneBrest } from './scene-brest.js?v=202612160753';
+import { sceneOceans } from './scene-oceans.js?v=202612160753';
+import { sceneCyclone } from './scene-cyclone.js?v=202612160753';
+import { sceneFlorence } from './scene-florence.js?v=202612160753';
+import { ouvrirLatitude } from './mot-latitude.js?v=202612160753';
 
 const app = document.getElementById('app');
 
@@ -28,25 +29,26 @@ async function charger() {
   const txt = (u) => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.text(); });
   const bin = (u) => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }).then(b => new Uint8Array(b));
   const [textes, valeurs, terres, florence, m01, m02, m08, m09, moteur, worker] = await Promise.all([
-    txt('contenu/textes.txt?v=202612160700').then(lireTextes),
-    txt('donnees/valeurs.json?v=202612160700').then(JSON.parse),
-    txt('donnees/terres.json?v=202612160700').then(JSON.parse),
-    txt('donnees/florence.json?v=202612160700').then(JSON.parse),
-    bin('donnees/sst_m01.bin?v=202612160700'), bin('donnees/sst_m02.bin?v=202612160700'), bin('donnees/sst_m08.bin?v=202612160700'), bin('donnees/sst_m09.bin?v=202612160700'),
-    txt('js/bac-moteur.js?v=202612160700'), txt('js/bac-worker.js?v=202612160700'),
+    txt('contenu/textes.txt?v=202612160753').then(lireTextes),
+    txt('donnees/valeurs.json?v=202612160753').then(JSON.parse),
+    txt('donnees/terres.json?v=202612160753').then(JSON.parse),
+    txt('donnees/florence.json?v=202612160753').then(JSON.parse),
+    bin('donnees/sst_m01.bin?v=202612160753'), bin('donnees/sst_m02.bin?v=202612160753'), bin('donnees/sst_m08.bin?v=202612160753'), bin('donnees/sst_m09.bin?v=202612160753'),
+    txt('js/bac-moteur.js?v=202612160753'), txt('js/bac-worker.js?v=202612160753'),
   ]);
   // le fil de calcul du bac est fabriqué ici, sans nouveau téléchargement
   const code = moteur + '\n' + worker.replace(/importScripts\([^)]*\);?/, '');
   const workerURL = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
   // photo de Florence : chargée d'avance
   const photo = new Image();
-  photo.src = 'images/florence-iss.jpg?v=202612160700';
+  photo.src = 'images/florence-iss.jpg?v=202612160753';
   await new Promise(res => { photo.onload = photo.onerror = res; });
   // bandeau de terres pré-calculé (boîtes englobantes) pour les tests « sur terre »
   return { textes, valeurs, terres, florence, sst: { 1: m01, 2: m02, 8: m08, 9: m09 }, workerURL, photo };
 }
 
 let D = null;          // données
+const MOTS = { latitude: ouvrirLatitude };
 let sceneActive = null;
 
 function T(cle) { return (D.textes[cle] != null) ? D.textes[cle] : '[' + cle + ']'; }
@@ -206,6 +208,12 @@ function mission(id, num, qInit) {
         const c = et.cle + '.', n = it.num;
         if (D.textes[c + 'aide.' + n]) {
           cadre.append(el('details', { class: 'aide' }, el('summary', null, D.textes[c + 'aide.' + n + '.bouton'] || T('bouton.aide')), el('div', { html: enHTML(T(c + 'aide.' + n)) })));
+        }
+        // mot animé : bouton qui ouvre sa fenêtre (définition et animation)
+        if (D.textes[c + 'mot.' + n]) {
+          for (const mot of T(c + 'mot.' + n).split(',').map(x => x.trim())) {
+            if (MOTS[mot]) cadre.append(el('button', { class: 'bouton-mot', type: 'button', onclick: () => MOTS[mot]({ el, T, D }) }, T('mot.' + mot + '.bouton')));
+          }
         }
         if (D.textes[c + 'info.' + n]) cadre.append(el('div', { class: 'info', html: enHTML(T(c + 'info.' + n)) }));
         if (D.textes[c + 'asavoir.' + n]) {

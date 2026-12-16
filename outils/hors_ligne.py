@@ -18,7 +18,7 @@ SORTIE = os.path.join(RACINE, "hors-ligne", "ocean-en-mouvement-hors-ligne.html"
 EN_LIGNE = "https://qwetsh.github.io/ocean-en-mouvement/"
 
 # ordre : chaque module après ceux qu'il importe
-MODULES = ["ui", "textes", "carte", "scene-bac", "scene-brest", "scene-oceans", "scene-cyclone", "scene-florence", "app"]
+MODULES = ["ui", "textes", "carte", "scene-bac", "scene-brest", "scene-oceans", "scene-cyclone", "scene-florence", "mot-latitude", "app"]
 FICHIERS = ["contenu/textes.txt", "donnees/valeurs.json", "donnees/terres.json", "donnees/florence.json",
             "donnees/sst_m01.bin", "donnees/sst_m02.bin", "donnees/sst_m08.bin", "donnees/sst_m09.bin",
             "js/bac-moteur.js", "js/bac-worker.js"]

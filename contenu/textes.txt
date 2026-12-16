@@ -18,7 +18,9 @@
 #                              (« Aide pour le calcul », ou le texte [<étape>.aide.5.bouton]) ;
 # - [<étape>.info.5]           aide affichée d'office sous la question ;
 # - [<étape>.asavoir.5]        encadré « À savoir » affiché sous la question ;
-# - [<étape>.asavoir-replie.5] encadré « À savoir » replié sous la question.
+# - [<étape>.asavoir-replie.5] encadré « À savoir » replié sous la question ;
+# - [<étape>.mot.5]           bouton qui ouvre la fenêtre d'un mot animé (pour l'instant : latitude),
+#                              textes de la fenêtre dans [mot.latitude.*].
 # [<étape>.intro] s'affiche au-dessus de la consigne, pour toutes les questions de l'étape.
 # [fin.courants] et [fin.cyclones] s'affichent sous la question 6, dernière question obligatoire
 # (version « une mission notée »). Avec l'adresse ...?version=reunion, ce sont [fin.courants.reunion]
@@ -167,6 +169,9 @@ La lampe, à gauche, joue le rôle du soleil des tropiques. La glace, à droite,
 5. Calcule l'écart de température entre Brest et Québec. Quelle ville est le plus au nord ? La latitude explique-t-elle cet écart ?
 6. Explique pourquoi l'hiver est bien plus doux à Brest qu'à Québec. Utilise les mots : vent d'ouest, océan, continent.
 
+[courants.3.mot.5]
+latitude
+
 [courants.3.info.5]
 De −11,9 °C à 0 °C, il y a 11,9 degrés. De 0 °C à 7,1 °C, il y a 7,1 degrés. Additionne les deux.
 
@@ -221,6 +226,9 @@ Bonus : la cloison qu'on retire
 [cyclones.1.questions]
 1. Jusqu'à quelle latitude trouve-t-on de l'eau à plus de 26 °C, le plus au nord et le plus au sud ? Complète le tableau de la case 1 pour septembre, puis pour février.
 2. Qu'est-ce qui a changé entre septembre et février ? Explique avec les saisons.
+
+[cyclones.1.mot.1]
+latitude
 
 [cyclones.1.simplifie]
 - Les températures sont des moyennes de 1991 à 2020 (NOAA). Une année donnée peut être un peu plus chaude ou plus froide.
@@ -403,3 +411,92 @@ vers la droite
 
 [bac.surface.gauche]
 vers la gauche
+
+
+# ---------- fenêtre « Le mot latitude » (bouton sous les questions qui ont [<étape>.mot.N] latitude) ----------
+[mot.latitude.bouton]
+Le mot latitude
+
+[mot.latitude.titre]
+Le mot latitude
+
+[mot.latitude.definition]
+La **latitude** d'un lieu dit à quelle distance il se trouve de l'**équateur**, vers le nord ou vers le sud. C'est un **angle**, mesuré en **degrés** depuis le centre de la Terre : **0°** sur l'équateur, **90° N** au pôle Nord, **90° S** au pôle Sud. Tous les lieux d'un même cercle parallèle à l'équateur ont la même latitude : ce cercle s'appelle un **parallèle**.
+
+[mot.latitude.etape.1.titre]
+1. L'équateur.
+
+[mot.latitude.etape.1]
+L'équateur est un cercle imaginaire qui fait le tour de la Terre, à égale distance des deux pôles. Il partage la Terre en deux moitiés : l'hémisphère Nord et l'hémisphère Sud.
+
+[mot.latitude.etape.2.titre]
+2. L'angle.
+
+[mot.latitude.etape.2]
+La latitude de Metz est l'angle entre l'équateur et Metz, mesuré depuis le centre de la Terre. Metz est à 49° au nord de l'équateur : sa latitude est 49° N.
+
+[mot.latitude.etape.3.titre]
+3. Le parallèle.
+
+[mot.latitude.etape.3]
+La Terre tourne : Metz fait le tour sur un cercle, le parallèle 49° N. Tous les lieux de ce cercle ont la même latitude que Metz.
+
+[mot.latitude.etape.4.titre]
+4. De 0° à 90°.
+
+[mot.latitude.etape.4]
+Plus un lieu est loin de l'équateur, plus sa latitude est grande : 0° sur l'équateur, 90° aux pôles. On ajoute N au nord de l'équateur et S au sud.
+
+[mot.latitude.etape.5.titre]
+5. Sur la carte.
+
+[mot.latitude.etape.5]
+Sur une carte comme celles de l'application, les parallèles deviennent des lignes droites horizontales. La latitude se lit sur le bord gauche de la carte.
+
+[mot.latitude.etape.6.titre]
+6. À toi.
+
+[mot.latitude.etape.6]
+Fais glisser le point orange sur le globe ou sur la carte, et lis sa latitude.
+
+[mot.latitude.equateur]
+équateur
+
+[mot.latitude.hemisphere-nord]
+hémisphère Nord
+
+[mot.latitude.hemisphere-sud]
+hémisphère Sud
+
+[mot.latitude.pole-nord]
+pôle Nord
+
+[mot.latitude.pole-sud]
+pôle Sud
+
+[mot.latitude.centre]
+centre de la Terre
+
+[mot.latitude.parallele]
+parallèle 49° N
+
+[mot.latitude.compteur.metz]
+Latitude de Metz
+
+[mot.latitude.compteur.point]
+Latitude du point
+
+[mot.latitude.glisse]
+Fais-moi glisser
+
+[mot.latitude.precedente]
+Étape précédente
+
+[mot.latitude.suivante]
+Étape suivante
+
+[mot.latitude.rejouer]
+Rejouer
+
+[mot.latitude.fermer]
+Fermer
