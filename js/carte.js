@@ -1,5 +1,5 @@
 // Cartes : projection, température de l'eau (NOAA OI SST), terres (Natural Earth), quadrillage.
-import { couleurSST } from './ui.js?v=202612152329';
+import { couleurSST } from './ui.js?v=202612160700';
 
 // Projection équirectangulaire d'une région dans un rectangle (x, y, w, h) du repère de la scène.
 export function projection(reg, x, y, w, h) {

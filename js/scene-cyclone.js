@@ -10,8 +10,8 @@
 // - trajet simplifié : vers l'ouest sous les tropiques, puis vers le nord-est.
 // Bonus réchauffement : la mer est réchauffée partout de « delta » et le seuil monte d'autant ;
 // la force maximale augmente d'environ 2,5 % par degré (pas le nombre de naissances).
-import { canvasScene, curseur, bascule, nombreFR, plusOptions, couleurSST } from './ui.js?v=202612152329';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, sstMer, creerTestTerre, categorie } from './carte.js?v=202612152329';
+import { canvasScene, curseur, bascule, nombreFR, plusOptions, couleurSST } from './ui.js?v=202612160700';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, sstMer, creerTestTerre, categorie } from './carte.js?v=202612160700';
 
 const REG = { lon0: -100, lon1: 20, lat0: -25, lat1: 60 };
 
@@ -56,7 +56,7 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
   opt.boite.append(el('span', { class: 'etiquette' }, 'Vitesse'),
     bascule(el, [[12, 'x 1'], [36, 'x 3']], 12, v => { vitesseSim = v; }));
   const btnEffacer = el('button', { class: 'btn' }, 'Effacer les trajets');
-  btnEffacer.addEventListener('click', () => { anciens.length = 0; cyc = null; journal.innerHTML = ''; tableau.hidden = true; });
+  btnEffacer.addEventListener('click', () => { anciens.length = 0; cyc = null; vapeurs.length = 0; journal.innerHTML = ''; tableau.hidden = true; });
   opt.boite.append(btnEffacer);
   outils.append(opt.bouton, opt.boite);
 
@@ -82,7 +82,7 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     else if (t < seuil()) raison = 'froid';
     cyc = {
       lon, lat, V: 45, heures: 0, heuresTerre: 0, surTerre: t == null, raison, depart: { lon, lat, t },
-      trace: [[lon, lat, 45]], Vmax: 45, fini: false, nomLieu: nomLieu || null, tEau: t,
+      trace: [[lon, lat, 45]], Vmax: 45, fini: false, nomLieu: nomLieu || null, tEau: t, anim: nouvelleAnim(),
     };
     changer(cyc, raison ? 'disparait' : 'grandit');
   }
@@ -90,6 +90,7 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
 
   function finir(c, pourquoi) {
     c.fini = true;
+    c.anim.fin = c.anim.t;
     if (c.raison) changer(c, 'disparait');
     else if (pourquoi === 'sorti') changer(c, 'sorti');
     else if (pourquoi === 'interrompu') { c.etat = 'interrompu'; c.message = 'Essai interrompu.'; }
@@ -215,75 +216,332 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     ctx.restore();
   }
 
-  // ---------- le cyclone vu d'en haut : bandes nuageuses en spirale qui tournent, masse centrale, œil ----------
-  // Sens de rotation vu d'en haut : antihoraire dans l'hémisphère Nord, horaire dans l'hémisphère Sud.
-  // Les bandes sont « traînantes » : en s'éloignant du centre, elles s'enroulent à l'opposé du sens de rotation.
-  // Près de l'équateur (perturbation « equateur »), pas de rotation, comme avant.
-  let phase = 0;
-  function dessinerNuage(c, dt, tms) {
-    const x = P.px(c.lon), y = P.py(c.lat), V = Math.max(0, c.V);
-    const h = c.lat >= 0 ? 1 : -1;
-    const tourne = c.raison !== 'equateur';
-    phase += (tourne ? 1.3 + V / 75 : 0) * dt;                 // plus le vent est fort, plus ça tourne vite
-    const R = 15 + V / 8;                                       // rayon de la masse nuageuse
-    const net = c.raison ? 0.15 : Math.min(1, Math.max(0, (V - 40) / 140));   // organisation : de la perturbation au cyclone
-    const vie = c.raison ? Math.min(1, Math.max(0.25, V / 45)) : 1;           // une perturbation qui disparaît pâlit
-    const enroul = h * (1.5 + 1.7 * net), a0 = -h * phase;
-    const nb = 3;
-    ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.globalAlpha = vie;
-    if (!tourne) {
-      // sans rotation, pas de spirale : un amas de nuages qui bouillonne sur place
-      const amas = [[0, 0, 0.42]];
-      for (let k = 0; k < 6; k++) amas.push([0.62 * Math.cos(k * 1.05 + 0.4), 0.55 * Math.sin(k * 1.05 + 0.4), 0.3]);
-      const rr = (k) => R * amas[k][2] * (1 + 0.1 * Math.sin(tms / 450 + k * 1.7));
-      ctx.fillStyle = 'rgba(10,22,38,.2)';
-      amas.forEach(([u, v], k) => { ctx.beginPath(); ctx.arc(u * R + 3, v * R + 4, rr(k), 0, 7); ctx.fill(); });
-      ctx.fillStyle = 'rgba(40,58,78,.4)';
-      amas.forEach(([u, v], k) => { ctx.beginPath(); ctx.arc(u * R, v * R, rr(k) + 1.5, 0, 7); ctx.fill(); });
-      ctx.fillStyle = 'rgba(246,249,252,.92)';
-      amas.forEach(([u, v], k) => { ctx.beginPath(); ctx.arc(u * R, v * R, rr(k), 0, 7); ctx.fill(); });
-      ctx.restore();
-      return;
-    }
-    const bandes = [];
-    for (let b = 0; b < nb; b++) {
-      const pts = [];
-      for (let i = 0; i <= 16; i++) {
-        const u = 0.08 + 0.92 * i / 16, r = R * (0.3 + 0.95 * u), a = a0 + b * 2 * Math.PI / nb + enroul * u;
-        pts.push([r * Math.cos(a), r * Math.sin(a), u]);
+  // ---------- la naissance du cyclone, vue d'en haut ----------
+  // 1. amas orageux : des nuages d'orage apparaissent un à un et bouillonnent sur place ;
+  // 2. organisation : si la perturbation grandit, ils glissent vers le centre, s'étirent et se mettent à tourner ;
+  // 3. cyclone : masse centrale, quatre bandes aux bords effilochés, ombre sur la mer, œil dès la catégorie 1 ;
+  // 4. fin de vie : les bandes se défont, les nuages s'écartent et s'effacent.
+  // Sens de rotation vu d'en haut : antihoraire dans l'hémisphère Nord, horaire dans l'hémisphère Sud ;
+  // les bandes « traînent » : en s'éloignant du centre, elles s'enroulent à l'opposé du sens de rotation.
+  // Une perturbation qui ne grandit pas ne s'organise jamais : elle fond (eau froide, terre) ou bouillonne
+  // sur place sans tourner (équateur), comme le dit le calcul. L'animation ne change ni le calcul ni sa durée.
+  const bruit = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const borne = (v) => Math.min(1, Math.max(0, v));
+  const lisse = (v) => { v = borne(v); return v * v * (3 - 2 * v); };
+  const DISSIP = 1.8;                                   // secondes pour qu'un essai fini s'efface
+  const rayon = (V) => 24 + Math.max(0, V) / 4.5;       // rayon de la masse nuageuse (unités de la carte)
+  const rond = (x, y, r) => { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 2 * Math.PI); };
+
+  function nouvelleAnim() {
+    const g = Math.random() * 100;
+    const amas = [];
+    for (let k = 0; k < 11; k++) amas.push({
+      r0: k === 0 ? 0.08 : 0.28 + 0.68 * bruit(g, k), th: k * 2.4 + 0.8 * bruit(g, k + 50),
+      s: 0.2 + 0.15 * bruit(g, k + 99), tApp: 0.07 * k + 0.1 * bruit(g, k + 7), ph: 6.3 * bruit(g, k + 3),
+    });
+    return { t: 0, rot: 0, org: 0, oeil: 0, fin: null, g, amas };
+  }
+
+  // le nuage est dessiné opaque sur un calque à part, puis posé d'un coup sur la carte avec son ombre :
+  // transparence et ombre restent unies, sans « perles » là où les formes se chevauchent
+  const calque = document.createElement('canvas'), cq = calque.getContext('2d');
+
+  function dessinerNuage(c, dt) {
+    const A = c.anim, t = A.t;
+    const x = P.px(c.lon), y = P.py(c.lat), V = Math.max(0, c.V), h = c.lat >= 0 ? 1 : -1;
+    const fin = A.fin == null ? 0 : lisse((t - A.fin) / DISSIP);
+    // organisation : nulle pour une perturbation qui ne grandit pas ; sinon elle suit le vent, après la phase d'amas
+    const cible = c.raison ? 0 : lisse((V - 48) / 80) * lisse((t - 0.6) / 1.4);
+    A.org += (cible * (1 - fin) - A.org) * Math.min(1, dt * 2.5);
+    A.oeil += ((!c.raison && A.fin == null && categorie(V).n >= 1 ? 1 : 0) - A.oeil) * Math.min(1, dt * 1.5);
+    const org = A.org, tourne = c.raison !== 'equateur';
+    A.rot += (tourne ? (0.35 + 1.4 * org) * (1 + V / 200) : 0) * dt;
+    let vie = 1, taille = 1;
+    if (c.raison === 'equateur') vie = borne((V - 20) / 10);
+    else if (c.raison) { const f = borne((V - 20) / 25); vie = 0.3 + 0.7 * f; taille = 0.45 + 0.55 * f; }
+    vie *= 1 - fin;
+    if (vie < 0.01) return;
+    const R = rayon(V), ec = 1 + 0.6 * fin, rot = -h * A.rot;
+    // les nuages d'orage : trois lobes chacun ; en s'organisant, ils glissent vers le centre, s'étirent et rapetissent
+    const lobes = [];
+    for (const p of A.amas) {
+      const app = lisse((t - p.tApp) / 0.35);
+      const s = R * p.s * app * taille * (1 - 0.8 * org) * (1 + 0.12 * Math.sin(t * 3.2 + p.ph));
+      if (s < 0.5) continue;
+      const r = R * p.r0 * (1 - 0.4 * org) * ec, a = p.th + rot;
+      let px = r * Math.cos(a), py = r * Math.sin(a);
+      if (!tourne) { px += R * 0.05 * Math.sin(t * 0.9 + p.ph); py += R * 0.04 * Math.cos(t * 0.7 + p.ph); }
+      const e = 1 + 1.3 * org;
+      for (let j = 0; j < 3; j++) {
+        const d = j ? s * 0.5 : 0, la = p.ph + j * 2.1, sj = s * (j ? 0.7 : 1);
+        lobes.push([px + d * Math.cos(la), py + d * Math.sin(la), sj * e, sj / Math.sqrt(e), a + Math.PI / 2]);
       }
-      bandes.push(pts);
     }
-    // chaque bande : des traits emboîtés, du plus long (fin, transparent) au plus court (épais, opaque),
-    // pour une bande qui s'effile et pâlit vers l'extérieur sans « perles » aux raccords
-    const PASSES = [[1, 0.2, 0.6], [0.72, 0.3, 0.7], [0.45, 0.4, 0.8]];   // [part de la bande, épaisseur / R, opacité]
-    const trait = (pts, part, dx, dy) => {
-      const n = Math.max(2, Math.round(16 * part));
-      ctx.beginPath(); ctx.moveTo(pts[0][0] + dx, pts[0][1] + dy);
-      for (let i = 1; i <= n; i++) ctx.lineTo(pts[i][0] + dx, pts[i][1] + dy);
+    // les bandes : des rubans en spirale qui s'amincissent vers l'extérieur, aux bords bosselés et effilochés
+    const bandes = [], bosses = [];
+    const ob = lisse(org * 1.4);
+    if (ob > 0.02) {
+      const K = h * (2 + 1.4 * org), N = 30;
+      for (let b = 0; b < 4; b++) {
+        const pts = [];
+        for (let i = 0; i <= N; i++) {
+          const u = i / N, n1 = bruit(A.g + b, i);
+          const r = R * (0.3 + 0.95 * u) * ec * (0.6 + 0.4 * org);
+          const a = rot + b * Math.PI / 2 + K * u + (n1 - 0.5) * 0.06;
+          pts.push([r * Math.cos(a), r * Math.sin(a), R * (0.34 - 0.25 * u) * ob * (0.9 + 0.2 * n1)]);
+        }
+        bandes.push(pts);
+        for (let i = 1; i < N; i += 2) {
+          const [x0, y0, w] = pts[i], [x1, y1] = pts[i + 1], L = Math.hypot(x1 - x0, y1 - y0) || 1;
+          const nx = -(y1 - y0) / L, ny = (x1 - x0) / L, n2 = bruit(A.g + b, i + 40), cote = (i >> 1) % 2 ? 1 : -1;
+          const d = w * 0.5 * (0.6 + 0.4 * n2) * cote;
+          bosses.push([x0 + nx * d, y0 + ny * d, w * (0.22 + 0.16 * n2)]);
+        }
+      }
+    }
+    const rc = R * (0.3 + 0.14 * org) * lisse(org * 1.6);                                   // masse centrale
+    const re = R * (0.055 + 0.016 * Math.max(1, categorie(V).n)) * A.oeil;                  // œil
+    // calque, en pixels de l'écran
+    const m = ctx.getTransform().a || 1, RM = R * 1.6 * ec, cote = Math.ceil(2 * RM * m);
+    if (calque.width < cote) { calque.width = cote; calque.height = cote; }
+    cq.setTransform(1, 0, 0, 1, 0, 0); cq.globalCompositeOperation = 'source-over';
+    cq.clearRect(0, 0, calque.width, calque.height);
+    cq.setTransform(m, 0, 0, m, RM * m, RM * m);
+    cq.lineCap = 'round'; cq.lineJoin = 'round';
+    // trois couches : liseré sombre, corps gris clair, reflet blanc décalé vers le haut à gauche (relief)
+    const couche = (coul, plus, reflet) => {
+      cq.fillStyle = coul; cq.strokeStyle = coul;
+      cq.beginPath();
+      for (const [px, py, rx, ry, a] of lobes) {
+        let X = px, Y = py, Rx = rx + plus, Ry = ry + plus;
+        if (reflet) { const k = Math.min(rx, ry); X -= 0.2 * k; Y -= 0.25 * k; Rx = rx * 0.7; Ry = ry * 0.7; }
+        cq.moveTo(X + Rx * Math.cos(a), Y + Rx * Math.sin(a)); cq.ellipse(X, Y, Rx, Ry, a, 0, 2 * Math.PI);
+      }
+      if (!reflet) {
+        for (const [X, Y, r] of bosses) { cq.moveTo(X + r + plus, Y); cq.arc(X, Y, r + plus, 0, 2 * Math.PI); }
+        if (rc > 0.5) { cq.moveTo(rc + plus, 0); cq.arc(0, 0, rc + plus, 0, 2 * Math.PI); }
+      }
+      cq.fill();
+      // chaque bande par tronçons de quatre segments d'une même épaisseur (moins de traits à dessiner)
+      for (const pts of bandes) for (let i = 1; i < pts.length; i += 4) {
+        const j = Math.min(pts.length - 1, i + 3), w = pts[(i + j) >> 1][2];
+        if (w < 0.6) continue;
+        const dx = reflet ? -0.14 * w : 0, dy = reflet ? -0.18 * w : 0;
+        cq.lineWidth = reflet ? w * 0.45 : w + 2 * plus;
+        cq.beginPath(); cq.moveTo(pts[i - 1][0] + dx, pts[i - 1][1] + dy);
+        for (let k = i; k <= j; k++) cq.lineTo(pts[k][0] + dx, pts[k][1] + dy);
+        cq.stroke();
+      }
     };
-    // ombre portée et liseré sombre : le nuage se détache de l'eau, même là où elle est pâle
-    ctx.strokeStyle = 'rgba(10,22,38,.2)'; ctx.lineWidth = R * 0.3 + 4;
-    for (const pts of bandes) { trait(pts, 0.8, 3, 4); ctx.stroke(); }
-    ctx.strokeStyle = 'rgba(40,58,78,.32)';
-    for (const pts of bandes) for (const [part, e] of PASSES) { ctx.lineWidth = R * e + 3; trait(pts, part, 0, 0); ctx.stroke(); }
-    // bandes blanches
-    for (const pts of bandes) for (const [part, e, op] of PASSES) {
-      ctx.strokeStyle = `rgba(250,252,255,${op})`; ctx.lineWidth = R * e; trait(pts, part, 0, 0); ctx.stroke();
+    couche('#6e8396', 1.6, false);
+    couche('#dfe6ed', 0, false);
+    couche('#ffffff', 0, true);
+    // masse centrale, plus blanche au centre, et stries qui tournent
+    if (rc > 0.5) {
+      const g = cq.createRadialGradient(0, 0, 0, 0, 0, rc);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.7, '#f6f9fb'); g.addColorStop(1, '#dfe6ed');
+      cq.fillStyle = g; cq.beginPath(); cq.arc(0, 0, rc, 0, 2 * Math.PI); cq.fill();
+      cq.strokeStyle = 'rgba(170,188,205,.8)'; cq.lineWidth = Math.max(1.2, R * 0.03);
+      for (let j = 0; j < 3; j++) {
+        const rr = re + (rc - re) * (0.5 + 0.16 * j), a0 = rot * 1.3 + j * 2.1;
+        cq.beginPath(); cq.arc(0, 0, rr, a0, a0 + h * 1.1, h < 0); cq.stroke();
+      }
     }
-    // masse centrale, au bord adouci
-    const rc = R * (0.42 + 0.12 * net);
-    ctx.fillStyle = 'rgba(10,22,38,.22)'; ctx.beginPath(); ctx.arc(3, 4, rc, 0, 7); ctx.fill();
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rc * 1.12);
-    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.72, 'rgba(244,247,251,1)'); g.addColorStop(0.88, 'rgba(225,233,240,.95)'); g.addColorStop(1, 'rgba(120,140,160,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rc * 1.12, 0, 7); ctx.fill();
-    // œil : seulement pour un cyclone (catégorie 1 et plus)
-    if (!c.raison && categorie(V).n >= 1) {
-      const re = Math.max(3, R * 0.11);
-      ctx.fillStyle = 'rgba(28,44,62,.9)'; ctx.beginPath(); ctx.arc(0, 0, re, 0, 7); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1.5; ctx.stroke();
+    // l'œil s'ouvre sur la mer, bordé d'un anneau de nuages brillant
+    if (re > 0.8) {
+      cq.globalCompositeOperation = 'destination-out';
+      const g = cq.createRadialGradient(0, 0, 0, 0, 0, re * 1.15);
+      g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.8, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      cq.fillStyle = g; cq.beginPath(); cq.arc(0, 0, re * 1.15, 0, 2 * Math.PI); cq.fill();
+      cq.globalCompositeOperation = 'source-over';
+      cq.strokeStyle = 'rgba(80,100,120,.75)'; cq.lineWidth = 1.4; cq.beginPath(); cq.arc(0, 0, re * 1.05, 0, 2 * Math.PI); cq.stroke();
+      cq.strokeStyle = '#ffffff'; cq.lineWidth = re * 0.55; cq.beginPath(); cq.arc(0, 0, re * 1.05 + re * 0.4, 0, 2 * Math.PI); cq.stroke();
     }
+    // les bouts des bandes pâlissent
+    cq.globalCompositeOperation = 'destination-out';
+    const f = cq.createRadialGradient(0, 0, R * 0.95 * ec, 0, 0, RM);
+    f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(1, 'rgba(0,0,0,.9)');
+    cq.fillStyle = f; cq.fillRect(-RM, -RM, 2 * RM, 2 * RM);
+    cq.globalCompositeOperation = 'source-over';
+    // posé sur la carte avec son ombre portée sur la mer
+    ctx.save();
+    ctx.globalAlpha = vie;
+    ctx.shadowColor = 'rgba(8,20,35,.42)'; ctx.shadowBlur = R * 0.12 * m; ctx.shadowOffsetX = R * 0.1 * m; ctx.shadowOffsetY = R * 0.14 * m;
+    ctx.drawImage(calque, 0, 0, cote, cote, x - RM, y - RM, 2 * RM, 2 * RM);
+    ctx.restore();
+  }
+
+  // ---------- vapeur d'eau : de fines volutes montent de la mer autour de la perturbation ----------
+  // plus nombreuses sur une eau plus chaude, aucune sur terre (il y en a aussi à l'équateur)
+  const vapeurs = [];
+  function majVapeurs(dt) {
+    if (cyc && !cyc.fini) {
+      const R = rayon(cyc.V), cx = P.px(cyc.lon), cy = P.py(cyc.lat);
+      for (let k = Math.floor(40 * dt + Math.random()); k > 0; k--) {
+        const a = Math.random() * 2 * Math.PI, r = R * (0.7 + 1.5 * Math.random());
+        const X = cx + r * Math.cos(a), Y = cy + r * Math.sin(a);
+        if (!P.dedans(X, Y)) continue;
+        const T = eau(P.lon(X), P.lat(Y));
+        if (T != null && Math.random() < borne((T - 23) / 6)) vapeurs.push({ x: X, y: Y, t: 0, vie: 1.1 + 0.5 * Math.random(), ph: Math.random() * 6.3 });
+      }
+    }
+    for (const v of vapeurs) v.t += dt;
+    for (let i = vapeurs.length - 1; i >= 0; i--) if (vapeurs[i].t >= vapeurs[i].vie) vapeurs.splice(i, 1);
+  }
+  function dessinerVapeurs() {
+    if (!vapeurs.length) return;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const v of vapeurs) {
+      const k = v.t / v.vie, a = 0.85 * Math.sin(Math.PI * k), y0 = v.y - 24 * k;
+      ctx.beginPath();
+      for (let j = 0; j <= 5; j++) { const X = v.x + 2.8 * Math.sin(v.ph + j * 1.1 + v.t * 5), Y = y0 - j * 3.2; j ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }
+      ctx.strokeStyle = `rgba(110,45,15,${0.3 * a})`; ctx.lineWidth = 4; ctx.stroke();
+      ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 2; ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ---------- vue en coupe, dans un encart sur le Sahara, là où aucun trajet ne passe ----------
+  // Ce que l'on voit, sans en donner la cause : la mer et sa température, la vapeur qui monte, les nuages
+  // d'orage qui grandissent en tours ; pour un cyclone formé, l'œil, l'air qui monte et l'air qui tourne.
+  const COUPE = { w: 300, h: 244 };
+  let rectCoupe = null;
+  function dessinerCoupe(c) {
+    rectCoupe = null;
+    const A = c && c.anim;
+    if (!A) return;
+    const fin = A.fin == null ? 0 : lisse((A.t - A.fin) / DISSIP);
+    const alpha = lisse(A.t / 0.4) * (1 - fin);
+    if (alpha < 0.01) return;
+    const { w, h } = COUPE;
+    const bx = P.px(-17.2);
+    let by = P.py(33);
+    const dx = P.px(c.depart.lon), dy = P.py(c.depart.lat);
+    if (dx > bx - 40 && dy > by - 40 && dy < by + h + 40) by = LH - h - 10;   // essai lancé sur le Sahara : encart plus bas
+    rectCoupe = [bx, by, w, h];
+    const V = Math.max(0, c.V), t = A.t, hem = c.lat >= 0 ? 1 : -1, org = A.org, oeil = A.oeil;
+    const T = c.raison ? c.tEau : eau(c.lon, c.lat);
+    const pv = T == null ? 0 : borne((T - 23) / 6);
+    ctx.save(); ctx.globalAlpha = alpha;
+    cartouche(ctx, bx, by, w, h, '#8a9aa6');
+    ctx.fillStyle = '#0b3954'; ctx.font = '700 20px ' + POLICE; ctx.textAlign = 'left';
+    ctx.fillText('Vue en coupe', bx + 10, by + 24);
+    const ax = bx + 8, ay = by + 33, aw = w - 16, ah = h - 33 - 34, mer = ay + ah - 30, xc = ax + aw / 2, base = mer - 20;
+    const Hmax = base - ay - 12;
+    // légende, sous le dessin
+    const ly = by + h - 12;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgb(55,105,155)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let j = 0; j <= 5; j++) { const X = bx + 16 + 2.4 * Math.sin(j * 1.3), Y = ly + 2 - j * 3.2; j ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }
+    ctx.stroke();
+    ctx.fillStyle = '#1b2a35'; ctx.font = '600 17px ' + POLICE; ctx.fillText("vapeur d'eau", bx + 26, ly);
+    const lx = bx + 26 + ctx.measureText("vapeur d'eau").width + 20;
+    ctx.strokeStyle = '#c2410c'; ctx.lineWidth = 2.6;
+    for (const dyc of [0, -7]) { ctx.beginPath(); ctx.moveTo(lx - 6, ly - 2 + dyc); ctx.lineTo(lx, ly - 8 + dyc); ctx.lineTo(lx + 6, ly - 2 + dyc); ctx.stroke(); }
+    ctx.fillText('air qui monte', lx + 12, ly);
+    // dessin
+    ctx.save(); ctx.beginPath(); ctx.roundRect(ax, ay, aw, ah, 5); ctx.clip();
+    const ciel = ctx.createLinearGradient(0, ay, 0, mer); ciel.addColorStop(0, '#c6daeb'); ciel.addColorStop(1, '#eef4f9');
+    ctx.fillStyle = ciel; ctx.fillRect(ax, ay, aw, mer - ay);
+    ctx.fillStyle = T == null ? '#cfc7b2' : `rgb(${couleurSST(T)})`; ctx.fillRect(ax, mer, aw, ay + ah - mer);
+    ctx.strokeStyle = T == null ? '#a89f86' : 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let X = ax; X <= ax + aw + 4; X += 4) { const Y = mer + (T == null ? 0 : 1.5 * Math.sin(X / 7 + t * 3)); X === ax ? ctx.moveTo(X, Y) : ctx.lineTo(X, Y); }
+    ctx.stroke();
+    // vapeur qui monte de la mer
+    ctx.lineWidth = 1.8;
+    for (let k = 0, nv = Math.round(18 * pv); k < nv; k++) {
+      const ph = (t * 0.5 + bruit(k, 1)) % 1, x0 = ax + 10 + bruit(k, 2) * (aw - 20), y0 = mer - 3 - ph * (mer - ay) * 0.45;
+      ctx.strokeStyle = `rgba(55,105,155,${0.85 * Math.sin(Math.PI * ph)})`; ctx.beginPath();
+      for (let j = 0; j <= 4; j++) { const X = x0 + 2.4 * Math.sin(k + j * 1.3 + t * 4), Y = y0 - j * 3; j ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }
+      ctx.stroke();
+    }
+    // les nuages d'orage : des boules qui se chevauchent largement, pour un bord bosselé et continu
+    const equateur = c.raison === 'equateur';
+    const grow = c.raison && !equateur ? lisse(t / 0.8) * borne((V - 20) / 25) : lisse(t / 1.2);
+    const tour = (L, X, H, lg, id) => {
+      if (H < 4) return;
+      const pas = lg * 0.3;
+      for (let yy = 0, j = 0; yy <= H; yy += pas, j++) {
+        const r = lg * 0.5 * (0.85 + 0.2 * bruit(id, j)) * (1 + 0.06 * Math.sin(t * 2.4 + j + id));
+        L.push([X + (bruit(id, j + 9) - 0.5) * lg * 0.3, base - yy, r]);
+        if (j % 2 === 0) L.push([X + (bruit(id, j + 20) > 0.5 ? 1 : -1) * lg * 0.36, base - yy - pas * 0.5, r * 0.62]);
+      }
+      if (H > Hmax * 0.55) for (let k = -2; k <= 2; k++) L.push([X + k * lg * 0.42, base - H + 2, lg * 0.3]);   // le sommet s'étale
+    };
+    // dix tours qui glissent d'une disposition à l'autre :
+    // - amas : éparses, de hauteurs variées, qui bouillonnent (hautes à l'équateur, petites et fondantes sur eau froide ou sur terre) ;
+    // - cyclone : de chaque côté de l'œil, un mur de nuages très haut, puis des bandes plus basses séparées par des trouées,
+    //   et au sommet une enclume qui s'étale vers l'extérieur
+    const n = Math.max(1, categorie(V).n), e = (5 + 2.4 * n) * oeil, o = lisse(org);
+    const Hc = Hmax * (0.62 + 0.38 * borne((V - 60) / 180));
+    const hAmas = Hmax * (c.raison && !equateur ? 0.3 : 0.8) * grow;
+    const MUR = [[12, 1, 24], [30, 0.85, 24], [62, 0.52, 22], [86, 0.4, 20], [112, 0.28, 18]];   // [écart à l'œil, hauteur, largeur]
+    const L = [], cols = [];
+    for (const s of [-1, 1]) MUR.forEach(([d, hr, lg], k) => {
+      const id = 50 + 2 * k + (s > 0 ? 1 : 0);
+      const xa = xc + (bruit(A.g, id) - 0.5) * aw * 0.86 + (equateur ? 5 * Math.sin(t * 0.8 + id) : 0);
+      const ha = hAmas * (0.35 + 0.65 * bruit(A.g, id + 30)) * (k < 2 ? 1 : 0.55) * (1 + 0.07 * Math.sin(t * 2 + id * 1.7));
+      const X = xa + (xc + s * (e + d) - xa) * o;
+      const H = ha + (Hc * hr * (0.95 + 0.05 * Math.sin(t * 2.2 + k + s)) - ha) * o;
+      tour(L, X, H, 24 + (lg - 24) * o, id);
+      if (k < 2) cols.push([X, H, k === 0 ? Math.max(o, pv * (1 - o)) : pv * (1 - o)]);
+    });
+    if (o > 0.05) for (const s of [-1, 1]) for (let X = e + 10; X <= aw * 0.5 + 12; X += 6) {
+      const u = (X - e) / (aw * 0.5);
+      L.push([xc + s * X, base - Hc + 3 + u * 16, (9.5 - 4.5 * u) * o]);
+    }
+    const nuage = ctx.createLinearGradient(0, ay, 0, base); nuage.addColorStop(0, '#ffffff'); nuage.addColorStop(1, '#c2cfda');
+    const peindre = (L, a) => {
+      if (a < 0.01 || !L.length) return;
+      ctx.globalAlpha = alpha * a;
+      ctx.fillStyle = 'rgba(70,92,115,.6)'; ctx.beginPath(); for (const [X, Y, r] of L) rond(X, Y, r + 1.5); ctx.fill();
+      ctx.fillStyle = nuage; ctx.beginPath(); for (const [X, Y, r] of L) rond(X, Y, r); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); for (const [X, Y, r] of L) rond(X - r * 0.2, Y - r * 0.25, r * 0.55); ctx.fill();
+    };
+    const fleches = (X, bas, haut, a) => {   // chevrons qui montent
+      const H = bas - haut;
+      if (H < 14 || a < 0.01) return;
+      ctx.globalAlpha = alpha * a; ctx.strokeStyle = '#c2410c'; ctx.lineWidth = 2.6; ctx.setLineDash([]);
+      for (let j = 0; j < 3; j++) {
+        const Y = bas - ((t * 38 + j * H / 3) % H);
+        ctx.beginPath(); ctx.moveTo(X - 5, Y + 4); ctx.lineTo(X, Y - 2); ctx.lineTo(X + 5, Y + 4); ctx.stroke();
+      }
+    };
+    // l'air qui tourne : une ellipse en pointillés qui défilent, moitié derrière les nuages, moitié devant
+    const tourne = !c.raison && org > 0.05;
+    const ey = base - Hc * 0.35, erx = aw * 0.42, ery = 10;
+    const ellipse = (a0, a1) => {
+      ctx.globalAlpha = alpha * org * (a0 ? 0.55 : 0.95);
+      ctx.strokeStyle = '#0b3954'; ctx.lineWidth = 2.4; ctx.setLineDash([8, 7]); ctx.lineDashOffset = hem * t * 25;
+      ctx.beginPath(); ctx.ellipse(xc, ey, erx, ery, 0, a0, a1); ctx.stroke(); ctx.setLineDash([]);
+    };
+    if (tourne) ellipse(Math.PI, 2 * Math.PI);
+    peindre(L, 1);
+    cols.forEach(([X, H, a]) => fleches(X, base, base - H * 0.88, a));
+    if (tourne) {
+      ellipse(0, Math.PI);
+      ctx.fillStyle = '#0b3954';
+      ctx.beginPath(); ctx.moveTo(xc + hem * 9, ey + ery); ctx.lineTo(xc - hem * 3, ey + ery - 6); ctx.lineTo(xc - hem * 3, ey + ery + 6); ctx.fill();
+      // l'air entre en bas vers le centre, et ressort en haut vers l'extérieur
+      ctx.globalAlpha = alpha * org * 0.85; ctx.strokeStyle = '#0b3954'; ctx.lineWidth = 2;
+      const xs = aw * 0.46, xe = e + 14;
+      for (const s of [-1, 1]) for (let j = 0; j < 3; j++) {
+        const p = xs - ((t * 30 + j * (xs - xe) / 3) % (xs - xe)), X = xc + s * p, Y = mer - 9;
+        ctx.beginPath(); ctx.moveTo(X + s * 7, Y); ctx.lineTo(X - s * 3, Y); ctx.moveTo(X + s * 1, Y - 4); ctx.lineTo(X - s * 3, Y); ctx.lineTo(X + s * 1, Y + 4); ctx.stroke();
+        const q = xe + ((t * 30 + j * (xs - xe) / 3) % (xs - xe)), X2 = xc + s * q, Y2 = base - Hc + 3;
+        ctx.beginPath(); ctx.moveTo(X2 - s * 7, Y2); ctx.lineTo(X2 + s * 3, Y2); ctx.moveTo(X2 - s * 1, Y2 - 4); ctx.lineTo(X2 + s * 3, Y2); ctx.lineTo(X2 - s * 1, Y2 + 4); ctx.stroke();
+      }
+    }
+    // étiquettes : la mer (sa température) et l'œil
+    ctx.globalAlpha = alpha; ctx.font = '700 17px ' + POLICE; ctx.textAlign = 'left';
+    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.fillStyle = '#1b2a35';
+    const tm = T == null ? 'terre' : 'mer à ' + nombreFR(T) + ' °C';
+    ctx.strokeText(tm, ax + 8, mer + 21); ctx.fillText(tm, ax + 8, mer + 21);
+    if (oeil > 0.5 && org > 0.5) {
+      ctx.globalAlpha = alpha * borne((oeil - 0.5) * 2); ctx.textAlign = 'center'; ctx.font = '700 16px ' + POLICE;
+      ctx.strokeText('œil', xc, base - Hc * 0.5); ctx.fillText('œil', xc, base - Hc * 0.5);
+    }
+    ctx.restore();
     ctx.restore();
   }
 
@@ -400,8 +658,12 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
     dessinerCibles(tms);
     for (const c of anciens) dessinerTrace(c, false);
     if (cyc) dessinerTrace(cyc, true);
+    majVapeurs(dt); dessinerVapeurs();
     dessinerNoms();
-    if (cyc && !cyc.fini) dessinerNuage(cyc, dt, tms);
+    // les essais finis s'effacent en quelques instants ; l'essai en cours vit
+    for (const c of anciens) if (c.anim.t - c.anim.fin < DISSIP) { c.anim.t += dt; dessinerNuage(c, dt); }
+    if (cyc && !cyc.fini) { cyc.anim.t += dt; dessinerNuage(cyc, dt); }
+    dessinerCoupe(cyc);
     majEtat();
     // cadran, en haut à gauche
     const V = cyc ? (cyc.fini ? cyc.Vmax : cyc.V) : null;
@@ -429,6 +691,7 @@ export function sceneCyclone({ zone, outils, extra, T, D, el, rechauffement }) {
   sc.cv.addEventListener('pointerdown', (e) => {
     const [x, y] = sc.versScene(e.clientX, e.clientY);
     if (!P.dedans(x, y)) return;
+    if (rectCoupe && x >= rectCoupe[0] && x <= rectCoupe[0] + rectCoupe[2] && y >= rectCoupe[1] && y <= rectCoupe[1] + rectCoupe[3]) return;
     // un toucher près d'un lieu marqué le prend exactement
     for (const l of D.valeurs.lieuxCyclones) if (Math.hypot(x - P.px(l.lon), y - P.py(l.lat)) < 22) { poser(l.lon, l.lat, l.nom); return; }
     poser(P.lon(x), P.lat(y));

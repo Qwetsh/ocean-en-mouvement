@@ -1,6 +1,6 @@
 // Étape 3 des Cyclones : le vrai trajet de l'ouragan Florence (HURDAT2, NHC).
-import { canvasScene, bascule, plusOptions, couleurSST } from './ui.js?v=202612152329';
-import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, categorie } from './carte.js?v=202612152329';
+import { canvasScene, bascule, plusOptions, couleurSST } from './ui.js?v=202612160700';
+import { projection, hauteurPour, dessinerSST, dessinerTerres, dessinerQuadrillage, categorie } from './carte.js?v=202612160700';
 
 const REG = { lon0: -88, lon1: -12, lat0: 8, lat1: 46 };
 
